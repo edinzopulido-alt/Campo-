@@ -522,12 +522,28 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
   var PI4 = 3.1416, FF = 0.605;
   function volCap(cap, h) { if (!(cap > 0) || !(h > 0)) return null; var d = cap / PI4 / 100; return d * d * h * FF; }
   function norm(s) { return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim(); }
+  /* Especies que el usuario agrega al escribir nombre común y científico (se guardan solas) */
+  var UKEY = "especies-usuario-v1", userSp = {};
+  try { userSp = JSON.parse(localStorage.getItem(UKEY) || "{}") || {}; } catch (e) { userSp = {}; }
+  function spOk(s) { return /^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ.\-]+(\s+[A-Za-zÀ-ÿ.\-]+)+$/.test(String(s || "").trim()); }
+  function learnSp(name, sci) {
+    var n = String(name || "").trim(), c = String(sci || "").replace(/\s+/g, " ").trim(), k = norm(n), i, keys = Object.keys(SPECIES);
+    if (!k || !spOk(c)) return false;
+    for (i = 0; i < keys.length; i++) if (norm(keys[i]) === k) return false;
+    if (userSp[k] && userSp[k].c === c) return false;
+    var isNew = !userSp[k]; userSp[k] = { n: n, c: c };
+    try { localStorage.setItem(UKEY, JSON.stringify(userSp)); } catch (e) {}
+    var dl = document.getElementById("especies");
+    if (dl && ![].some.call(dl.options, function (o) { return norm(o.value) === k; })) { var op = document.createElement("option"); op.value = n; dl.appendChild(op); }
+    return isNew ? "new" : "upd";
+  }
   /* Primero lo que el usuario ya registró (el más reciente gana), luego la tabla de arriba. */
   function sciFor(name) {
     var k = norm(name), found = "", keys = Object.keys(SPECIES), i;
     if (!k) return "";
     realTrees().forEach(function (t) { if (t.cientifico && norm(t.nombre) === k) found = t.cientifico; });
     if (found) return found;
+    if (userSp[k]) return userSp[k].c;
     for (i = 0; i < keys.length; i++) { if (norm(keys[i]) === k) return SPECIES[keys[i]]; }
     return "";
   }
@@ -668,6 +684,7 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
 
   function saveTree() {
     autoSci();
+    if (learnSp($("nombre").value, $("cientifico").value) === "new") toast("Especie nueva guardada: " + $("nombre").value.trim());
     if (!editingId && !$("lat").value.trim() && !$("lon").value.trim() && gps.on && gps.last && Date.now() - gps.last.t < 120000) fillCoords(gps.last);
     var num = $("num").value.trim();
     var nombre = $("nombre").value.trim();
@@ -814,6 +831,7 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
 
     var dl = $("especies"), names = {};
     SUGERENCIAS.forEach(function (n) { names[n] = 1; });
+    Object.keys(userSp).forEach(function (k) { names[userSp[k].n] = 1; });
     real.forEach(function (t) { names[t.nombre] = 1; });
     dl.innerHTML = Object.keys(names).map(function (n) { return '<option value="' + esc(n) + '">'; }).join("");
 
@@ -1012,7 +1030,7 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
   document.addEventListener("visibilitychange", function () { if (document.hidden) gpsStop(); else if (gps.on) gpsStart(); });
   setInterval(gpsPaint, 5000);
   gpsPaint(); gpsStart();
-  window.APP = { toUTM: toUTM, toast: toast, deliver: deliver, sciFor: sciFor, getFix: getFix, gps: gps };
+  window.APP = { toUTM: toUTM, toast: toast, deliver: deliver, learnSp: learnSp, sciFor: sciFor, getFix: getFix, gps: gps };
 })();
 </script>
 <script>/** @license
@@ -1621,7 +1639,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
         if (A.deliver) A.deliver(name, buf, "application/pdf"); else window.open(URL.createObjectURL(new Blob([buf], { type: "application/pdf" })));
         return buf;
       },
-      pages: function () { return doc.getNumberOfPages(); },
+      pages: function () { return doc.getNumberOfPages(); }, getY: function () { return y; }, setY: function (v) { y = v; },
       raw: doc
     };
     return P;
@@ -2489,9 +2507,21 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
 })();
 </script>
 <script>(function () {
+  var A = window.APP;
+  /* En cualquier informe: si la especie no está en el sistema, se guarda al escribir nombre común y científico */
+  document.addEventListener("change", function (e) {
+    var el = e.target, p = el.getAttribute && el.getAttribute("data-p"); if (!p || !A || !A.learnSp) return;
+    var m = /^(.*)\.(especie|nombre|cient)$/.exec(p); if (!m) return;
+    function q(s) { return document.querySelector('[data-p="' + m[1] + "." + s + '"]'); }
+    var nm = q("especie") || q("nombre"), sc = q("cient"); if (!nm || !sc) return;
+    if (A.learnSp(nm.value, sc.value) === "new") A.toast("Especie nueva guardada: " + nm.value.trim() + " (" + sc.value.trim() + ")");
+  }, true);
+})();</script>
+<script>(function () {
   var A = window.APP = window.APP || {};
-  var DAT_CANOA = "La Canoa (se convierte a WGS84)", DAT_WGS = "REGVEN / WGS84 (sin conversión)";
-  var NEAR = 20; /* m: la conversión de datum tiene unos 15 m de error */
+  var DAT_CANOA = "La Canoa (se convierte a WGS84)", DAT_WGS = "REGVEN / WGS84 (sin conversión)", DAT_UNK = "Sin indicar en el croquis (confirma el datum)";
+  var NEAR = 20; /* m mínimo: la conversión de datum tiene unos 15 m de error */
+  function nearOf(i) { var a = ((i && i.pred && i.pred.acc) || []).filter(Number), mx = a.length ? Math.max.apply(null, a) : 0; return Math.max(NEAR, Math.ceil(2 * mx)); }
 
   /* ---------- UTM -> geográficas -> otro datum ---------- */
   function utmInv(N, E, zone, a, f) {
@@ -2533,9 +2563,21 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
     });
     return out;
   }
+  /* Cuadro de vértices: acepta etiquetas "1", "P1", "V-3"; Norte/Este en cualquier orden (se lee del encabezado) */
+  function colOrder(t) {
+    var m = /(?:V[ée]rt\w*|Punto|Pto|Est\.?)\.?[\s\S]{0,18}?\b(Este|Norte|X|Y)\b[\s\S]{0,30}?\b(Este|Norte|X|Y)\b/i.exec(t);
+    if (m) { var f = m[1].toLowerCase(); if (f === "este" || f === "x") return "EN"; }
+    return "NE";
+  }
   function parsePdfText(t) {
-    var re = /(?:^|\s)(\d{1,3})\s+(\d{6,7})\s+(\d{6})(?=\s|$)/g, m, seen = {}, rows = [];
-    while ((m = re.exec(t))) { var v = +m[1]; if (!seen[v]) { seen[v] = 1; rows.push([v, +m[2], +m[3]]); } re.lastIndex = m.index + m[0].length - 1; }
+    var NUM = "(\\d{1,3}(?:[.,]\\d{3})+|\\d{6,7})(?:[.,]\\d{1,3})?";
+    var re = new RegExp("(?:^|\\s)([A-Za-z]{0,3}[-.]?\\d{1,3}|[A-Za-z]{1,2})\\s+" + NUM + "\\s+" + NUM + "(?=\\s|$)", "g"), m, seen = {}, rows = [], ord = colOrder(t), k = 0;
+    function val(x) { return +String(x).replace(/[.,]/g, ""); }
+    while ((m = re.exec(t))) {
+      var lab = m[1].toUpperCase(), x = val(m[2]), y = val(m[3]); k++;
+      if (x >= 100000 && x < 10000000 && y >= 100000 && y < 10000000 && !seen[lab]) { seen[lab] = 1; var num = parseInt((lab.match(/\d+/) || [k])[0], 10); rows.push(ord === "EN" ? [num, y, x, lab] : [num, x, y, lab]); }
+      re.lastIndex = m.index + m[0].length - 1;
+    }
     rows.sort(function (a, b) { return a[0] - b[0]; });
     return rows;
   }
@@ -2578,18 +2620,22 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
     var pl = poly(i); if (!pl) return null;
     var pt = ptOf(i, a); if (!pt) return { k: "none" };
     var ins = inside(pt, pl), d = dist(pt, pl);
-    return { k: d < NEAR ? (ins ? "near" : "nearout") : ins ? "in" : "out", d: Math.round(d), ins: ins };
+    return { k: d < nearOf(i) ? (ins ? "near" : "nearout") : ins ? "in" : "out", d: Math.round(d), ins: ins };
   }
   function msg(i, a) {
     var s = status(i, a); if (!s) return "";
+    var u = i.pred && i.pred.datum === DAT_UNK ? '<br><span style="color:#a55a00">⚠ El croquis no indica el datum: confírmalo, pues una diferencia de datum puede mover el lindero unos 240 m.</span>' : "";
+    return msg0(s) + u;
+  }
+  function msg0(s) {
     if (s.k === "none") return "Croquis cargado: falta la coordenada del árbol para verificar.";
     if (s.k === "in") return '<b style="color:#1d5a38">✔ Dentro del predio</b> · a ' + s.d + " m del lindero más cercano.";
     if (s.k === "out") return '<b style="color:#b00020">✖ FUERA del predio</b> · a ' + s.d + " m del lindero más cercano.";
-    return '<b style="color:#a55a00">⚠ ' + (s.ins ? "Dentro" : "Fuera") + " del predio, pero a solo " + s.d + " m del lindero.</b> Revísalo en sitio: el croquis y el GPS pueden diferir unos 15 m.";
+    return '<b style="color:#a55a00">⚠ ' + (s.ins ? "Dentro" : "Fuera") + " del predio, pero a solo " + s.d + " m del lindero.</b> Revísalo en sitio: el GPS tiene un margen de error de varios metros.";
   }
   var LN = { arboles: "riesgo", aprovArb: "aprovechamiento", salv: "salvamento" };
   function count(i) {
-    var r = { in: 0, near: 0, out: 0, none: 0, fuera: [], cerca: [] };
+    var r = { in: 0, near: 0, out: 0, none: 0, fuera: [], cerca: [], tol: nearOf(i) };
     if (!poly(i)) return null;
     ["arboles", "aprovArb", "salv"].forEach(function (k) {
       (i[k] || []).forEach(function (a, n) {
@@ -2609,7 +2655,139 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
     var P = i && i.pred; if (!P) return "";
     var v = parseTxt(P.txt); if (!String(P.txt || "").trim()) return "";
     if (v.length < 3) return '<b style="color:#b00020">Se necesitan al menos 3 vértices.</b> Hay ' + v.length + ".";
-    return v.length + " vértices · área calculada " + area(v).toFixed(2).replace(".", ",") + " ha. Compárala con la superficie que dice el croquis.";
+    var pl = poly(i), cx = pl && crosses(pl), ac = (P.acc || []).filter(Number), w = "";
+    if (cx) w += '<b style="color:#b00020">⚠ Los lados P' + cx[0] + "–P" + (cx[0] % v.length + 1) + " y P" + cx[1] + "–P" + (cx[1] % v.length + 1) + " se cruzan: los vértices no van en orden alrededor del predio. Los avisos de dentro y fuera no serán confiables.</b><br>";
+    if (ac.length) w += "Precisión de los vértices tomados con GPS: ± " + Math.min.apply(null, ac) + " a ± " + Math.max.apply(null, ac) + " m. Se avisa «cerca del lindero» a menos de " + nearOf(i) + " m.<br>";
+    return w + (P.datum === DAT_UNK ? '<b style="color:#a55a00">El croquis no indica el datum. Elige el correcto arriba.</b><br>' : "") + v.length + " vértices · área calculada " + (area(v) < 1 ? Math.round(area(v) * 10000).toLocaleString("es-VE") + " m²" : area(v).toFixed(2).replace(".", ",") + " ha") + " · perímetro " + Math.round(perim(v)).toLocaleString("es-VE") + " m. Compara el área con la superficie que dice el croquis.";
+  }
+
+  /* Comprobar el datum parándose en un vértice del croquis */
+  function vertList(i) { return parseTxt(i && i.pred && i.pred.txt).map(function (v, n) { return "Vértice " + (n + 1) + " (N " + v[0] + ", E " + v[1] + ")"; }); }
+  function fillSel(el, i) {
+    if (!el) return; var l = vertList(i), cur = el.value, h = l.map(function (t, n) { return '<option value="' + n + '">' + t + "</option>"; }).join("");
+    if (el.getAttribute("data-h") !== h) { el.innerHTML = h; el.setAttribute("data-h", h); if (cur && +cur < l.length) el.value = cur; }
+  }
+  function check(i, idx, lat, lon, acc) {
+    var vs = parseTxt(i.pred && i.pred.txt), v = vs[idx]; if (!v || !A.toUTM) return { html: "No hay vértices para comparar." };
+    var zone = parseInt(i.cs && i.cs.huso, 10) || 19, g = A.toUTM(lat, lon), c = vertToUtm(v[0], v[1], DAT_CANOA, zone);
+    var dW = Math.round(Math.hypot(g.N - v[0], g.E - v[1])), dC = Math.round(Math.hypot(g.N - c.N, g.E - c.E)), tol = 50 + (acc || 0), ex = " Precisión del GPS: ± " + Math.round(acc || 0) + " m.";
+    var base = "Distancia de tu posición al vértice " + (idx + 1) + ": " + dW + " m si el croquis está en REGVEN/WGS84, " + dC + " m si está en La Canoa." + ex;
+    if (dW <= tol && dC > tol) return { datum: DAT_WGS, html: '<b style="color:#1d5a38">Coincide con REGVEN / WGS84</b> (sin conversión). ' + base };
+    if (dC <= tol && dW > tol) return { datum: DAT_CANOA, html: '<b style="color:#1d5a38">Coincide con La Canoa</b> (se convierte a WGS84). ' + base };
+    return { html: '<b style="color:#a55a00">No coincide con ninguno de los dos.</b> ' + base + " Revisa que estés parado en ese vértice, que el GPS tenga buena señal y que la coordenada del croquis sea la correcta; también puede ser otro datum." };
+  }
+
+
+  /* ---------- geometría, dibujo y levantamiento del croquis ---------- */
+  function segInt(a, b, c, d) {
+    function o(p, q, r) { return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); }
+    return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0;
+  }
+  function crosses(pl) {
+    var n = pl.length;
+    for (var i = 0; i < n; i++) for (var j = i + 2; j < n; j++) { if (i === 0 && j === n - 1) continue; if (segInt(pl[i], pl[(i + 1) % n], pl[j], pl[(j + 1) % n])) return [i + 1, j + 1]; }
+    return null;
+  }
+  function p2(n) { return (n < 10 ? "0" : "") + n; }
+  function rumbo(dN, dE) {
+    var az = Math.atan2(dE, dN) * 180 / Math.PI; if (az < 0) az += 360;
+    var ns = (az <= 90 || az >= 270) ? "N" : "S", ew = az < 180 ? "E" : "W", a = ns === "N" ? (az <= 90 ? az : 360 - az) : (az <= 180 ? 180 - az : az - 180);
+    var d = Math.floor(a), m = Math.floor((a - d) * 60), sc = Math.round(((a - d) * 60 - m) * 60);
+    if (sc === 60) { sc = 0; m++; } if (m === 60) { m = 0; d++; }
+    return ns + " " + p2(d) + "°" + p2(m) + "'" + p2(sc) + '" ' + ew;
+  }
+  function perim(v) { var s = 0; for (var i = 0; i < v.length; i++) { var a = v[i], b = v[(i + 1) % v.length]; s += Math.hypot(b[0] - a[0], b[1] - a[1]); } return s; }
+  function niceLen(pxPerM, lo, hi) { var L = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000]; for (var k = 0; k < L.length; k++) if (L[k] * pxPerM >= lo && L[k] * pxPerM <= hi) return L[k]; return L[0]; }
+  function treesOf(i) {
+    var out = [];
+    [["arboles", "R"], ["aprovArb", "A"], ["salv", "S"]].forEach(function (kk) { (i[kk[0]] || []).forEach(function (a, n) { var pt = ptOf(i, a); if (pt) out.push({ pt: pt, lab: kk[1] + (n + 1), s: status(i, a) }); }); });
+    return out;
+  }
+  var TCOL = { in: "#1d5a38", near: "#a55a00", nearout: "#a55a00", out: "#b00020", none: "#777777" };
+  function frame(pl, trees, W, H, m) {
+    var xs = pl.map(function (p) { return p[0]; }).concat(trees.map(function (t) { return t.pt[0]; })), ys = pl.map(function (p) { return p[1]; }).concat(trees.map(function (t) { return t.pt[1]; }));
+    var minE = Math.min.apply(null, xs), maxE = Math.max.apply(null, xs), minN = Math.min.apply(null, ys), maxN = Math.max.apply(null, ys), dE = Math.max(maxE - minE, 1), dN = Math.max(maxN - minN, 1);
+    var s = Math.min((W - 2 * m) / dE, (H - 2 * m) / dN), ox = (W - dE * s) / 2, oy = (H - dN * s) / 2;
+    return { s: s, X: function (e) { return ox + (e - minE) * s; }, Y: function (n) { return H - oy - (n - minN) * s; } };
+  }
+  function svg(i) {
+    var pl = poly(i); if (!pl) return "";
+    var tr = treesOf(i), W = 320, H = 280, f = frame(pl, tr, W, H, 30), h = "";
+    h += '<svg viewBox="0 0 ' + W + " " + H + '" width="100%" role="img" aria-label="Croquis del predio con los árboles" style="background:#fff;border:1px solid #ccc;border-radius:8px;max-width:520px">';
+    h += '<polygon points="' + pl.map(function (p) { return f.X(p[0]).toFixed(1) + "," + f.Y(p[1]).toFixed(1); }).join(" ") + '" fill="#e3f0d9" stroke="#222" stroke-width="1.5"/>';
+    pl.forEach(function (p, n) { h += '<circle cx="' + f.X(p[0]).toFixed(1) + '" cy="' + f.Y(p[1]).toFixed(1) + '" r="3" fill="#b00020"/><text x="' + (f.X(p[0]) + 5).toFixed(1) + '" y="' + (f.Y(p[1]) - 5).toFixed(1) + '" font-size="9" font-weight="bold" fill="#222">P' + (n + 1) + "</text>"; });
+    tr.forEach(function (t) { var c = TCOL[t.s ? t.s.k : "none"]; h += '<circle cx="' + f.X(t.pt[0]).toFixed(1) + '" cy="' + f.Y(t.pt[1]).toFixed(1) + '" r="4.5" fill="' + c + '" stroke="#fff" stroke-width="1"/><text x="' + (f.X(t.pt[0]) + 6).toFixed(1) + '" y="' + (f.Y(t.pt[1]) + 3).toFixed(1) + '" font-size="8" fill="' + c + '">' + t.lab + "</text>"; });
+    var L = niceLen(f.s, 40, 130);
+    h += '<g stroke="#222" stroke-width="1.5"><line x1="12" y1="' + (H - 12) + '" x2="' + (12 + L * f.s).toFixed(1) + '" y2="' + (H - 12) + '"/><line x1="12" y1="' + (H - 16) + '" x2="12" y2="' + (H - 8) + '"/><line x1="' + (12 + L * f.s).toFixed(1) + '" y1="' + (H - 16) + '" x2="' + (12 + L * f.s).toFixed(1) + '" y2="' + (H - 8) + '"/></g><text x="12" y="' + (H - 18) + '" font-size="9">' + L + " m</text>";
+    h += '<g><polygon points="' + (W - 20) + ",12 " + (W - 26) + ",28 " + (W - 14) + ',28" fill="#222"/><text x="' + (W - 20) + '" y="40" font-size="10" text-anchor="middle" font-weight="bold">N</text></g>';
+    return h + "</svg>";
+  }
+  /* promedia las lecturas del GPS durante unos segundos */
+  function avgFix(secs, tick, cb, fail) {
+    A.getFix({ maxAge: 8000, fail: fail, cb: function (first) {
+      var smp = [first], t0 = Date.now(), iv;
+      function f(x) { if (x) smp.push(x); }
+      A.gps.subs.push(f);
+      function left() { return Math.max(0, Math.ceil(secs - (Date.now() - t0) / 1000)); }
+      if (tick) tick(left(), smp.length);
+      iv = setInterval(function () {
+        if (tick) tick(left(), smp.length);
+        if (Date.now() - t0 < secs * 1000) return;
+        clearInterval(iv); A.gps.subs = A.gps.subs.filter(function (x) { return x !== f; });
+        var best = Math.min.apply(null, smp.map(function (x) { return x.acc; })), g = smp.filter(function (x) { return x.acc <= Math.max(best * 2, 5); }), n = g.length;
+        var la = g.reduce(function (a, x) { return a + x.lat; }, 0) / n, lo = g.reduce(function (a, x) { return a + x.lon; }, 0) / n, ac = g.reduce(function (a, x) { return a + x.acc; }, 0) / n;
+        cb({ latitude: la, longitude: lo, accuracy: ac, n: n });
+      }, 500);
+    } });
+  }
+  function dropLast(i) {
+    var P = i.pred; if (!P) return; var l = String(P.txt || "").replace(/\s+$/, "").split("\n"); l.pop(); P.txt = l.join("\n"); if (P.acc && P.acc.length) P.acc.pop();
+  }
+  function croquisPdf(i, o) {
+    var X = A.pdf; if (!X) return "El generador de PDF no está disponible.";
+    var P0 = i.pred || {}, v = parseTxt(P0.txt), pl = poly(i);
+    if (v.length < 3 || !pl) return "Se necesitan al menos 3 vértices para dibujar el croquis.";
+    var cx = crosses(pl); if (cx) return "Los lados P" + cx[0] + "–P" + (cx[0] % v.length + 1) + " y P" + cx[1] + "–P" + (cx[1] % v.length + 1) + " se cruzan. Corrige el orden de los vértices.";
+    var e = X.esc, P; try { P = new X.Doc(); } catch (er) { return er.message; }
+    var dat = P0.datum === DAT_CANOA ? "Datum La Canoa" : P0.datum === DAT_WGS ? "Datum REGVEN / WGS84" : "Datum no indicado", zone = parseInt(i.cs && i.cs.huso, 10) || 19, name = (o && o.name) || "";
+    P.title("CROQUIS DE UBICACIÓN Y LINDEROS", name ? 'Predio "' + e(name) + '"' : "", "Sistema UTM · " + dat + " · Huso " + zone);
+    var tr = treesOf(i), BW = 442, BH = 290, x0 = 85; P.need(BH + 20); var y0 = P.getY(), d = P.raw;
+    d.setDrawColor(120, 120, 120); d.setLineWidth(0.6); d.rect(x0, y0, BW, BH);
+    var f = frame(pl, tr, BW, BH, 38), PX = function (E) { return x0 + f.X(E); }, PY = function (N) { return y0 + f.Y(N); };
+    d.setFillColor(227, 240, 217); d.setDrawColor(20, 20, 20); d.setLineWidth(1.4);
+    var pts = pl.map(function (p) { return [PX(p[0]), PY(p[1])]; });
+    d.lines(pts.slice(1).map(function (p, k) { return [p[0] - pts[k][0], p[1] - pts[k][1]]; }), pts[0][0], pts[0][1], [1, 1], "FD", true);
+    var cxm = pts.reduce(function (a, p) { return a + p[0]; }, 0) / pts.length, cym = pts.reduce(function (a, p) { return a + p[1]; }, 0) / pts.length;
+    d.setFont("helvetica", "normal"); d.setFontSize(7); d.setTextColor(120, 30, 30);
+    for (var k = 0; k < pts.length; k++) {
+      var a = pts[k], b = pts[(k + 1) % pts.length], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+      if ((mx + nx - cxm) * (mx - cxm) + (my + ny - cym) * (my - cym) < 0) { nx = -nx; ny = -ny; }
+      var ang = Math.atan2(-dy, dx) * 180 / Math.PI; if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
+      var dist = Math.hypot(v[(k + 1) % v.length][0] - v[k][0], v[(k + 1) % v.length][1] - v[k][1]);
+      d.text(X.nf(dist, 2) + " m", mx + nx * 7, my + ny * 7, { angle: ang, align: "center" });
+    }
+    d.setTextColor(20, 20, 20); d.setFontSize(8); d.setFont("helvetica", "bold");
+    pts.forEach(function (p, n) { d.setFillColor(176, 0, 32); d.circle(p[0], p[1], 2.2, "F"); d.text("P" + (n + 1), p[0] + 4, p[1] - 4); });
+    d.setFontSize(7);
+    tr.forEach(function (t) { var c = t.s && t.s.k === "out" ? [176, 0, 32] : t.s && (t.s.k === "near" || t.s.k === "nearout") ? [165, 90, 0] : [29, 90, 56]; d.setFillColor(c[0], c[1], c[2]); d.circle(PX(t.pt[0]), PY(t.pt[1]), 2.8, "F"); d.setTextColor(c[0], c[1], c[2]); d.text(t.lab, PX(t.pt[0]) + 4, PY(t.pt[1]) + 2.5); });
+    d.setTextColor(20, 20, 20); d.setFont("helvetica", "bold"); d.setFontSize(9); d.text(name ? name.toUpperCase() : "PREDIO", cxm, cym, { align: "center" });
+    var sc = niceLen(f.s, 50, 150), sx = x0 + 12, sy = y0 + BH - 12;
+    d.setDrawColor(20, 20, 20); d.setLineWidth(1); d.line(sx, sy, sx + sc * f.s, sy); d.line(sx, sy - 4, sx, sy + 4); d.line(sx + sc * f.s, sy - 4, sx + sc * f.s, sy + 4); d.setFont("helvetica", "normal"); d.setFontSize(8); d.text(sc + " m (escala gráfica referencial)", sx, sy - 7);
+    d.setFillColor(20, 20, 20); d.triangle(x0 + BW - 20, y0 + 12, x0 + BW - 26, y0 + 28, x0 + BW - 14, y0 + 28, "F"); d.setFont("helvetica", "bold"); d.setFontSize(10); d.text("N", x0 + BW - 20, y0 + 40, { align: "center" });
+    if (tr.length) { d.setFont("helvetica", "normal"); d.setFontSize(7); d.setTextColor(60, 60, 60); d.text("Árboles: R = riesgo, A = aprovechamiento, S = salvamento. Verde dentro del predio, rojo fuera, naranja cerca del lindero.", x0 + 6, y0 + 11); }
+    d.setTextColor(0, 0, 0); P.setY(y0 + BH + 12);
+    var A2 = Math.abs(v.reduce(function (s0, a, k) { var b = v[(k + 1) % v.length]; return s0 + a[1] * b[0] - b[1] * a[0]; }, 0)) / 2, PE = perim(v);
+    P.h("Cuadro de coordenadas UTM");
+    P.table(["Vért.", "Norte (m)", "Este (m)"], v.map(function (p, n) { return ["P" + (n + 1), String(Math.round(p[0])), String(Math.round(p[1]))]; }), [60, 100, 100], ["c", "r", "r"], { fs: 9 });
+    var cols = String(P0.cols || "").split(/\n/);
+    P.h("Linderos");
+    P.table(["Tramo", "Rumbo", "Distancia", "Colindante"], v.map(function (p, n) { var q = v[(n + 1) % v.length]; return ["P" + (n + 1) + "–P" + ((n + 1) % v.length + 1), rumbo(q[0] - p[0], q[1] - p[1]), X.nf(Math.hypot(q[0] - p[0], q[1] - p[1]), 2) + " m", e((cols[n] || "").trim())]; }), [60, 110, 70, 202], ["c", "l", "r", "l"], { fs: 9 });
+    P.p("**Área:** " + X.nf(A2, 2) + " m² (" + X.nf(A2 / 10000, 4) + " ha)   **Perímetro:** " + X.nf(PE, 2) + " m");
+    var ac = (P0.acc || []).filter(Number);
+    P.p("Croquis referencial elaborado con las coordenadas indicadas" + (ac.length ? ", tomadas con GPS de teléfono (precisión de ± " + Math.min.apply(null, ac) + " a ± " + Math.max.apply(null, ac) + " m)" : "") + "; no sustituye un levantamiento topográfico. Rumbos y distancias calculados a partir de las coordenadas UTM.", { fs: 9, just: true });
+    P.sign([(o && o.tecnico) ? "Elaborado por: " + e(o.tecnico) : "Elaborado por", "Revisado por"]);
+    P.save("croquis_" + String(name || "predio").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) + "_" + ((o && o.fecha) || "") + ".pdf");
+    return "";
   }
 
   /* ---------- leer el croquis en PDF ---------- */
@@ -2633,7 +2811,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
       })(p);
       return chain.then(function () {
         var rows = parsePdfText(all);
-        return { rows: rows, canoa: /la\s+canoa/i.test(all), huso: (/huso\s*(\d{2})/i.exec(all) || [])[1] || "" };
+        return { rows: rows, canoa: /la\s+canoa/i.test(all), regven: /regven|sirgas|wgs\s*-?\s*84/i.test(all) && !/la\s+canoa/i.test(all), huso: (/huso\s*(\d{2})/i.exec(all) || [])[1] || "" };
       });
     });
   }
@@ -2652,12 +2830,12 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
       if (!(f.type === "application/pdf" || /\.pdf$/i.test(f.name || ""))) { cb({ err: "Una imagen no se puede leer sola. Escribe o pega los vértices del cuadro del croquis, uno por línea (Norte y Este)." }); return; }
       readPdf(f).then(function (r) {
         if (r.rows.length < 3) { cb({ err: "No se encontró el cuadro de coordenadas en el PDF. Escribe o pega los vértices a mano." }); return; }
-        cb({ txt: r.rows.map(function (x) { return x[1] + " " + x[2]; }).join("\n"), n: r.rows.length, canoa: r.canoa, huso: r.huso, name: f.name });
+        cb({ txt: r.rows.map(function (x) { return x[1] + " " + x[2]; }).join("\n"), n: r.rows.length, canoa: r.canoa, regven: r.regven, huso: r.huso, name: f.name });
       }, function (e) { cb({ err: e && e.message === "net" ? "No se pudo descargar el lector de PDF. Revisa tu internet o escribe los vértices a mano." : "No se pudo leer el PDF." }); });
     });
   }
 
-  A.predio = { DAT_CANOA: DAT_CANOA, DAT_WGS: DAT_WGS, msg: msg, summary: summary, info: info, count: count, load: load, parseTxt: parseTxt, parsePdfText: parsePdfText, status: status, poly: poly, _t: { vertToUtm: vertToUtm, utmInv: utmInv, canoaToWgs: canoaToWgs, area: area } };
+  A.predio = { svg: svg, avgFix: avgFix, dropLast: dropLast, croquisPdf: croquisPdf, crosses: crosses, rumbo: rumbo, vertList: vertList, fillSel: fillSel, check: check, DAT_CANOA: DAT_CANOA, DAT_WGS: DAT_WGS, DAT_UNK: DAT_UNK, msg: msg, summary: summary, info: info, count: count, load: load, parseTxt: parseTxt, parsePdfText: parsePdfText, status: status, poly: poly, _t: { vertToUtm: vertToUtm, utmInv: utmInv, canoaToWgs: canoaToWgs, area: area } };
   if (typeof module !== "undefined") module.exports = A.predio;
 })();
 </script>
@@ -2969,10 +3147,11 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
         return rowCard("Punto " + (n + 1), "puntos." + n, F(b + "v", "Vértice (PU, V1, V2…)") + R2(F(b + "este", labE, { mode: "decimal" }), F(b + "norte", labN, { mode: "decimal" })) + F(b + "obs", "Observación") +
           '<button type="button" data-gpspt="puntos.' + n + '">Tomar GPS</button>');
       }).join("") + addBtn("puntos", "Agregar punto") +
-      sub("Croquis del predio (límites)") + '<p class="hint">Carga el croquis en PDF: la app lee el cuadro de coordenadas y, al tomar los puntos de los árboles, te dice si están dentro del predio. También puedes escribir o pegar los vértices (Norte y Este, uno por línea).</p>' +
-      '<button type="button" data-croq="1">Cargar croquis (PDF)</button>' + (i.pred && i.pred.arch ? '<p class="fine">Croquis: ' + esc(i.pred.arch) + "</p>" : "") +
-      F("pred.datum", "Datum de las coordenadas del croquis", { opts: A.predio ? [A.predio.DAT_CANOA, A.predio.DAT_WGS] : [""] }) +
-      F("pred.txt", "Vértices del lindero (Norte Este, uno por línea)", { area: 1, rows: 200 }) + '<div class="calc" id="predInfo"></div><div class="calc" id="predSum"></div>';
+      sub("Croquis del predio (límites)") + '<p class="hint">Carga el croquis en PDF: la app lee el cuadro de coordenadas y, al tomar los puntos de los árboles, te dice si están dentro del predio. También puedes escribir o pegar los vértices (Norte y Este, uno por línea).</p><p class="hint"><b>Si el predio no tiene croquis:</b> camina por el lindero y toca «Tomar vértice con GPS» en cada esquina, en orden y rodeando el predio. La app promedia unos 10 s de lecturas en cada punto. Quédate quieto y a cielo abierto.</p>' +
+      '<button type="button" data-croq="1">Cargar croquis (PDF)</button>' + '<button type="button" data-croqadd="1">Tomar vértice con GPS</button><button type="button" data-croqdel="1">Quitar el último vértice</button>' + (i.pred && i.pred.arch ? '<p class="fine">Croquis: ' + esc(i.pred.arch) + "</p>" : "") +
+      F("pred.datum", "Datum de las coordenadas del croquis", { opts: A.predio ? [A.predio.DAT_CANOA, A.predio.DAT_WGS, A.predio.DAT_UNK] : [""] }) +
+      F("pred.txt", "Vértices del lindero (Norte Este, uno por línea)", { area: 1, rows: 200 }) + '<div class="calc" id="predInfo"></div><div id="predSvg"></div>' + F("pred.cols", "Colindantes de cada lado (uno por línea, empezando por P1–P2)", { area: 1, rows: 90 }) + '<button type="button" data-croqpdf="1">Descargar croquis (PDF)</button>' +
+      '<div class="field"><label for="predChkV">¿No sabes el datum? Párate en un vértice y compáralo con el GPS</label><select id="predChkV"></select></div><button type="button" data-croqchk="1">Comprobar datum con GPS</button><div class="calc" id="predChk"></div><div class="calc" id="predSum"></div>';
     var s2 = '<p class="hint">Describe la solicitud: número, fecha, solicitante, especie y motivo.</p>' + F("desc", "Descripción general de la solicitud", { area: 1, rows: 150 });
     var s3 = F("sitio.ubic", "Ubicación y actividad económica", { area: 1 }) + sub("Tenencia de la tierra") +
       R2(F("sitio.tenDoc", "Documento de tenencia N°"), F("sitio.tenFecha", "Fecha del documento", { type: "date" })) + F("sitio.tenReg", "Registro u ente que lo emite") + F("sitio.tenNota", "Observación sobre la tenencia (carta agraria, título)", { area: 1 }) +
@@ -3010,6 +3189,8 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
     LISTS.forEach(function (k) { i[k].forEach(function (a, n) { var el = $("pst" + k + n); if (el) el.innerHTML = Pd.msg(i, a); }); });
     var s = $("predSum"); if (s) s.innerHTML = Pd.summary(i);
     var f = $("predInfo"); if (f) f.innerHTML = Pd.info(i);
+    Pd.fillSel($("predChkV"), i);
+    var sv = $("predSvg"); if (sv) sv.innerHTML = Pd.svg(i);
   }
 
   /* ---------- revisión ---------- */
@@ -3167,7 +3348,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
       var pc = A.predio && A.predio.count(i), pn = pc ? pc.in + pc.near + pc.out + pc.none : 0;
       if (pc && pn > 0) {
         P.need(90);
-        P.p("**Verificación de la ubicación con el croquis del predio.** De " + pn + (pn === 1 ? " árbol registrado, " : " árboles registrados, ") + pc.in + (pc.in === 1 ? " se ubica" : " se ubican") + " dentro del predio" + (pc.near ? ", " + pc.near + " cerca del lindero (a menos de 20 m)" : "") + ", " + pc.out + " fuera" + (pc.none ? " y " + pc.none + " sin coordenadas" : "") + "." + (i.pred && i.pred.datum === A.predio.DAT_CANOA ? " Las coordenadas del croquis (datum La Canoa) se convirtieron a WGS84 para compararlas con las del GPS; la conversión tiene una precisión aproximada de 15 m." : ""), { just: true });
+        P.p("**Verificación de la ubicación con el croquis del predio.** De " + pn + (pn === 1 ? " árbol registrado, " : " árboles registrados, ") + pc.in + (pc.in === 1 ? " se ubica" : " se ubican") + " dentro del predio" + (pc.near ? ", " + pc.near + " cerca del lindero (a menos de " + pc.tol + " m)" : "") + ", " + pc.out + " fuera" + (pc.none ? " y " + pc.none + " sin coordenadas" : "") + "." + (i.pred && i.pred.datum === A.predio.DAT_CANOA ? " Las coordenadas del croquis (datum La Canoa) se convirtieron a WGS84 para compararlas con las del GPS; la conversión tiene una precisión aproximada de 15 m." : ""), { just: true });
         if (pc.fuera.length) { P.p("**Árboles fuera del predio:**", { after: 2 }); P.list(pc.fuera.map(e)); }
         if (pc.cerca.length) { P.p("**Árboles cerca del lindero (revisar en sitio):**", { after: 2 }); P.list(pc.cerca.map(e)); }
       }
@@ -3257,14 +3438,47 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
       twoTap(b, function () { var ks = a.split("."), idx = +ks.pop(), arr = getP(cur(), ks.join(".")); if (arr[idx] && arr[idx].img) delImg(arr[idx].img); if (arr[idx] && arr[idx].fotos) arr[idx].fotos.forEach(function (x) { if (x.img) delImg(x.img); }); arr.splice(idx, 1); persist(true); render(); });
       return;
     }
+    if (b.hasAttribute("data-croqadd")) {
+      if (!A.predio) return; var p0 = cur().pred = cur().pred || {}, have = A.predio.parseTxt(p0.txt).length;
+      if (have && p0.datum !== A.predio.DAT_WGS) { toast("Los vértices cargados están en otro datum. Para levantar con GPS, elige el datum REGVEN / WGS84 o borra los vértices."); return; }
+      var lab0 = b.textContent; b.disabled = true;
+      A.predio.avgFix(10, function (left, n) { b.textContent = "Promediando… " + left + " s (" + n + " lecturas)"; }, function (co) {
+        b.disabled = false; b.textContent = lab0;
+        var u = A.toUTM(co.latitude, co.longitude), pp = cur().pred;
+        pp.txt = (pp.txt && String(pp.txt).trim() ? String(pp.txt).replace(/\s+$/, "") + "\n" : "") + u.N + " " + u.E; pp.acc = pp.acc || []; pp.acc.push(Math.round(co.accuracy)); pp.datum = A.predio.DAT_WGS;
+        if (!String(cur().cs.huso || "").trim()) cur().cs.huso = String(u.zone);
+        persist(true); var ta = $(fid("pred.txt")); if (ta) ta.value = pp.txt; var dd = $(fid("pred.datum")); if (dd) dd.value = pp.datum;
+        refreshPred(); toast("Vértice " + (have + 1) + " tomado · precisión ± " + Math.round(co.accuracy) + " m (" + co.n + " lecturas)");
+      }, function (m) { b.disabled = false; b.textContent = lab0; toast(m); });
+      return;
+    }
+    if (b.hasAttribute("data-croqdel")) {
+      if (!A.predio || !cur().pred) return; A.predio.dropLast(cur()); persist(true); var ta2 = $(fid("pred.txt")); if (ta2) ta2.value = cur().pred.txt; refreshPred(); return;
+    }
+    if (b.hasAttribute("data-croqpdf")) {
+      if (!A.predio) return; var er = A.predio.croquisPdf(cur(), { name: cur().g.predio, fecha: cur().g.fecha, tecnico: cur().g.tecnico }); if (er) toast(er); return;
+    }
+    if (b.hasAttribute("data-croqchk")) {
+      var sel = $("predChkV"); if (!A.predio || !sel || !sel.options.length) { toast("Primero carga o escribe los vértices del croquis."); return; }
+      b.disabled = true;
+      getPos(function (co) {
+        b.disabled = false;
+        var r = A.predio.check(cur(), +sel.value, co.latitude, co.longitude, co.accuracy);
+        var out = $("predChk"); if (out) out.innerHTML = r.html;
+        if (r.datum) { setField("pred.datum", r.datum); toast("Datum del croquis: " + r.datum.split(" (")[0]); }
+        refreshPred();
+        if (out) out.innerHTML = r.html;
+      }, function () { b.disabled = false; });
+      return;
+    }
     if (b.hasAttribute("data-croq")) {
       if (!A.predio) { toast("El lector de croquis no está disponible."); return; }
       b.disabled = true;
       A.predio.load(function (r) {
         b.disabled = false; if (r.err) { toast(r.err); return; }
-        var p = cur().pred = cur().pred || {}; p.txt = r.txt; p.arch = r.name || ""; if (r.canoa) p.datum = A.predio.DAT_CANOA;
+        var p = cur().pred = cur().pred || {}; p.txt = r.txt; p.arch = r.name || ""; if (r.canoa) p.datum = A.predio.DAT_CANOA; else if (r.regven) p.datum = A.predio.DAT_WGS; else p.datum = A.predio.DAT_UNK;
         if (r.huso && !String(cur().cs.huso || "").trim()) cur().cs.huso = r.huso;
-        persist(true); render(); toast(r.n + " vértices leídos. Revisa el cuadro.");
+        persist(true); render(); toast(r.n + " vértices leídos. Revisa el cuadro" + (p.datum === A.predio.DAT_UNK ? " y confirma el datum." : "."));
       });
       return;
     }
