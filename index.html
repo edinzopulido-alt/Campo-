@@ -237,7 +237,7 @@ header.top { flex-direction: column; align-items: stretch; gap: 8px; }
 .toprow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .nav { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
 .nav button { grid-column: span 2; }
-.nav button:nth-child(n+4) { grid-column: span 3; }
+.nav button:nth-child(n+4) { grid-column: span 2; }
 .nav button { min-height: 40px; padding: 6px 4px; font-family: var(--font-display); font-size: 16px; letter-spacing: 0.03em; text-transform: uppercase; }
 .nav button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 .view { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
@@ -358,6 +358,7 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
       <div class="count" id="count" aria-live="polite">0 árboles</div>
       <div class="count" id="countInsp" aria-live="polite" hidden>0 inspecciones</div>
       <div class="count" id="countR114" aria-live="polite" hidden>0 informes</div>
+      <div class="count" id="countR1" aria-live="polite" hidden>0 informes</div>
       <div class="count" id="countExp" aria-live="polite" hidden>0 experticias</div>
       <div class="count" id="countOfi" aria-live="polite" hidden>0 oficios</div>
     </div>
@@ -365,6 +366,7 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
       <button type="button" id="navInv" aria-pressed="true">Inventario</button>
       <button type="button" id="navInsp" aria-pressed="false">Inspección MP</button>
       <button type="button" id="navR114" aria-pressed="false">Regional 114</button>
+      <button type="button" id="navR1" aria-pressed="false">Regional 1</button>
       <button type="button" id="navExp" aria-pressed="false">Experticia</button>
       <button type="button" id="navOfi" aria-pressed="false">Oficios</button>
     </nav>
@@ -493,6 +495,7 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
   </div>
   <div class="view" id="viewInsp" hidden></div>
   <div class="view" id="viewR114" hidden></div>
+  <div class="view" id="viewR1" hidden></div>
   <div class="view" id="viewExp" hidden></div>
   <div class="view" id="viewOfi" hidden></div>
 </div>
@@ -2474,8 +2477,8 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
   });
 
   /* ---------- navegación entre secciones ---------- */
-  var TITLES = { inv: "Inventario de árboles", insp: "Inspección técnica", r114: "Regional 114", exp: "Experticia", ofi: "Oficios" };
-  var NAVS = { inv: "navInv", insp: "navInsp", r114: "navR114", exp: "navExp", ofi: "navOfi" }, VIEWS = { inv: "viewInv", insp: "viewInsp", r114: "viewR114", exp: "viewExp", ofi: "viewOfi" }, COUNTS = { inv: "count", insp: "countInsp", r114: "countR114", exp: "countExp", ofi: "countOfi" };
+  var TITLES = { inv: "Inventario de árboles", insp: "Inspección técnica", r114: "Regional 114", r1: "Regional 1", exp: "Experticia", ofi: "Oficios" };
+  var NAVS = { inv: "navInv", insp: "navInsp", r114: "navR114", r1: "navR1", exp: "navExp", ofi: "navOfi" }, VIEWS = { inv: "viewInv", insp: "viewInsp", r114: "viewR114", r1: "viewR1", exp: "viewExp", ofi: "viewOfi" }, COUNTS = { inv: "count", insp: "countInsp", r114: "countR114", r1: "countR1", exp: "countExp", ofi: "countOfi" };
   function showView(v) {
     if (!TITLES[v]) v = "inv";
     Object.keys(TITLES).forEach(function (k) {
@@ -2815,6 +2818,15 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
       });
     });
   }
+  function readRaw(file, maxPages) {
+    return loadLib().then(function () { return file.arrayBuffer(); }).then(function (buf) { return window.pdfjsLib.getDocument({ data: buf }).promise; }).then(function (doc) {
+      var all = "", chain = Promise.resolve();
+      for (var p = 1; p <= Math.min(doc.numPages, maxPages || 30); p++) (function (n) {
+        chain = chain.then(function () { return doc.getPage(n); }).then(function (pg) { return pg.getTextContent(); }).then(function (tc) { all += tc.items.map(function (x) { return x.str; }).join(" ") + "\n"; });
+      })(p);
+      return chain.then(function () { return all; });
+    });
+  }
   var inp = null;
   function pick(cb) {
     if (!inp) {
@@ -2835,7 +2847,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
     });
   }
 
-  A.predio = { svg: svg, avgFix: avgFix, dropLast: dropLast, croquisPdf: croquisPdf, crosses: crosses, rumbo: rumbo, vertList: vertList, fillSel: fillSel, check: check, DAT_CANOA: DAT_CANOA, DAT_WGS: DAT_WGS, DAT_UNK: DAT_UNK, msg: msg, summary: summary, info: info, count: count, load: load, parseTxt: parseTxt, parsePdfText: parsePdfText, status: status, poly: poly, _t: { vertToUtm: vertToUtm, utmInv: utmInv, canoaToWgs: canoaToWgs, area: area } };
+  A.predio = { readRaw: readRaw, pick: pick, svg: svg, avgFix: avgFix, dropLast: dropLast, croquisPdf: croquisPdf, crosses: crosses, rumbo: rumbo, vertList: vertList, fillSel: fillSel, check: check, DAT_CANOA: DAT_CANOA, DAT_WGS: DAT_WGS, DAT_UNK: DAT_UNK, msg: msg, summary: summary, info: info, count: count, load: load, parseTxt: parseTxt, parsePdfText: parsePdfText, status: status, poly: poly, _t: { vertToUtm: vertToUtm, utmInv: utmInv, canoaToWgs: canoaToWgs, area: area } };
   if (typeof module !== "undefined") module.exports = A.predio;
 })();
 </script>
@@ -3506,6 +3518,877 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
     if (b.hasAttribute("data-export")) { exportXlsx(); return; }
   });
 
+  render();
+})();
+</script>
+<script>(function () {
+  var A = window.APP || {};
+  var KEY = "regional1-v1";
+  var $ = function (id) { var el = view && view.querySelector('[id="' + id + '"]'); return el || (/^(countR1|camIn1|galIn1)$/.test(id) ? document.getElementById(id) : null); };
+  var view = document.getElementById("viewR1");
+  var REAL_SEED = false;
+  var SAME = "Igual al del croquis del predio";
+  var AREAS = [
+    { k: "reserva", t: "Área de reserva", s: "Reserva", col: "#1d5a38", fill: "#bfe3b4" },
+    { k: "plantacion", t: "Área de plantación", s: "Plantación", col: "#8a6d00", fill: "#f1e08a" },
+    { k: "afectacion", t: "Área de afectación", s: "Afectación", col: "#b00020", fill: "#f5b8b8" }
+  ];
+  function blankAreas() { var o = {}; AREAS.forEach(function (ar) { o[ar.k] = { datum: SAME, txt: "", arch: "" }; }); return o; }
+  function fixAreas(it) { it.areas = it.areas || {}; AREAS.forEach(function (ar) { var a = it.areas[ar.k] = it.areas[ar.k] || {}; if (a.datum == null) a.datum = SAME; if (a.txt == null) a.txt = ""; if (a.arch == null) a.arch = ""; }); }
+
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function today() { var d = new Date(); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function fechaFmt(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ""); return m ? m[3] + "-" + m[2] + "-" + m[1] : (s || ""); }
+  function uid() { return "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function toast(t) { if (A.toast) A.toast(t); }
+  function num(x) { var n = parseFloat(String(x).replace(",", ".")); return isFinite(n) ? n : NaN; }
+
+  /* Volúmenes (fórmulas indicadas por el usuario) */
+  function volCap(cap, h) { if (!(cap > 0) || !(h > 0)) return null; var d = cap / 3.1416 / 100; return d * d * h * 0.605; }
+  function smalian(r) {
+    var d1 = num(r.d1), d2 = num(r.d2), L = num(r.L);
+    if (!(d1 > 0) || !(d2 > 0) || !(L > 0)) return null;
+    return (Math.PI / 4 * Math.pow(d1 / 100, 2) + Math.PI / 4 * Math.pow(d2 / 100, 2)) / 2 * L;
+  }
+  var M_PIE = "Árbol en pie (CAP y altura)", M_SM = "Smalian (trozas)", M_MAN = "Manual";
+  function arbolVol(a) {
+    if (a.metodo === M_PIE) return volCap(num(a.cap), num(a.altura));
+    if (a.metodo === M_SM) { var s = 0, any = false; (a.trozas || []).forEach(function (t) { var v = smalian(t); if (v != null) { s += v; any = true; } }); return any ? s : null; }
+    var m = num(a.vol); return isFinite(m) ? m : null;
+  }
+  function fmtV(v) { return v == null ? "—" : v.toFixed(3); }
+
+  var ADD = {
+    "puntos": function () { return { v: "", este: "", norte: "", obs: "" }; },
+    "arboles": function () { return { grupo: "", especie: "", cient: "", auto: "", metodo: M_PIE, cap: "", altura: "", vol: "", norte: "", este: "", obs: "", trozas: [], fotos: [], gAuto: false }; },
+    "arboles.trozas": function () { return { d1: "", d2: "", L: "" }; },
+    "aprovArb": function () { return ADD.arboles(); }, "aprovArb.trozas": function () { return ADD["arboles.trozas"](); },
+    "salv": function () { return ADD.arboles(); }, "salv.trozas": function () { return ADD["arboles.trozas"](); },
+    "prod.filas": function () { return { especie: "", cant: "", unidad: "", troquel: "" }; },
+    "fotos": function () { return { hora: "", fecha: today(), gps: "", desc: "", img: "" }; }
+  };
+  function addKey(p) { return p.replace(/\.\d+(?=\.|$)/g, ""); }
+
+  function blank() {
+    return {
+      id: uid(), creado: new Date().toISOString(),
+      g: { fecha: today(), tecnico: "", unidadTec: "Unidad de Patrimonio Forestal", tipo: "Desforestación con fines agrícolas", objetivo: "", solicitud: "", fsol: "", tramite: "", predio: "", superficie: "", juridica: "", estado: "Apure", municipio: "", parroquia: "", sector: "" },
+      sol: { nombre: "", ci: "", tel: "" },
+      cs: { sistema: "UTM", datum: "", huso: "" },
+      puntos: [{ v: "PU", este: "", norte: "", obs: "Punto de ubicación del predio" }],
+      pred: { datum: "La Canoa (se convierte a WGS84)", txt: "", arch: "" },
+      desc: "",
+      sitio: { ubic: "", tenDoc: "", tenReg: "", tenFecha: "", tenNota: "", sup: "", acceso: "", hidro: "", uso: "", bnat: "", bplant: "" },
+      areas: blankAreas(),
+      arboles: [], aprovArb: [], salv: [], riesgo: { noVedada: "", obs: "" },
+      aprov: { semilleros: "", reserva: "", pcod: "", pesp: "", pmod: "", pfecha: "", pedad: "", psup: "", pdist: "", palt: "", pdiam: "", cumplen: "", corta: "", vivero: "", repob: "" },
+      afect: "", indus: "", prod: { texto: "", filas: [] },
+      concl: { normativa: "", base: "", conclusion: "", siembraN: "", siembraDet: "" },
+      fotos: [], firmas: { tecnico: "", director: "Licdo. Carlos Montilla" }, pend: ""
+    };
+  }
+  function seed() {
+    if (!REAL_SEED) return { items: [], cur: null };
+    var i = blank(), g = i.g;
+    g.fecha = "2026-10-02"; g.tecnico = "Ing. Gabriel Eduardo Torres Ochoa"; g.tipo = "Salvamento de árbol en veda";
+    g.objetivo = "Realizar una inspección técnica ocular sobre la solicitud de permiso presentada a través del SIFORTRAT, relacionada con el salvamento de árbol(es) de la especie Jobo (Spondias mombin), derribado(s) por causas naturales.";
+    g.solicitud = "10171"; g.fsol = "2026-09-24"; g.tramite = "9230"; g.predio = "DON TEÓFILO"; g.superficie = "1"; g.juridica = "Tierra INTI";
+    g.municipio = "Biruaca"; g.parroquia = "Biruaca";
+    i.sol = { nombre: "TEÓFILO SALCEDO", ci: "V-14784080", tel: "0424-3057361" };
+    i.puntos = [{ v: "PU", este: "671907", norte: "870849", obs: "Punto de ubicación del predio" }];
+    i.sitio.ubic = "Carretera Nacional Biruaca–Pedro Camejo, parroquia Biruaca, municipio Biruaca, estado Apure. La economía de la zona gira en torno a la ganadería y a la agricultura de conuco (maíz, frijol, tomate), para el propio abastecimiento.";
+    i.sitio.tenDoc = "271.3.6.1.30491"; i.sitio.tenReg = "Registro Público del municipio San Fernando"; i.sitio.tenFecha = "2022-05-24"; i.sitio.sup = "1 ha, según el documento de compraventa.";
+    i.sitio.hidro = "El fundo se encuentra bajo la influencia de la cuenca del río Apure. Además existen el caño El Negro y lagunas intermitentes, de los cuales no hay registros cartográficos.";
+    i.arboles = [{ especie: "Jobo", cient: "Spondias mombin", auto: "", metodo: M_MAN, cap: "", altura: "", vol: "3.828", norte: "866341", este: "662401", obs: "Árbol derribado por causas naturales, con malas condiciones fitosanitarias.", trozas: [] }];
+    i.concl.normativa = "Ley de Bosques, Gaceta Oficial N° 40.222 del 06/08/2013.\nResolución N° 142 del 18/12/1991, que prohíbe en todo el territorio nacional el aprovechamiento y cualquier tipo de intervención de árboles de las especies Drago y Jobo.";
+    i.concl.base = "Artículo 114, numeral 7, de la Ley de Bosques (G.O.R.B.V. N° 40.222 del 06/08/2013)";
+    i.concl.conclusion = "Otorgar la Notificación previa de conformidad con la Ley de Bosques, en el predio DON TEÓFILO, solicitada vía SIFORTRAT el 24/09/2026 por el ciudadano Teófilo Salcedo.";
+    i.concl.siembraN = "24";
+    i.pend = [
+      "- Cantidad de árboles: el original dice \"1 árbol de las especies 2 Jobo\"; la tabla registra uno solo.",
+      "- Coordenadas: el punto PU y el árbol están a unos 9,5 km al este y 4,5 km al norte entre sí; no es coherente con un predio de 1 ha. Indicar sistema de coordenadas y huso.",
+      "- Números de trámite: confirmar cuál es la solicitud (10171) y cuál el trámite (9230).",
+      "- Sector: el encabezado dice \"Mata de Rosa\" y el texto dice \"El Campito\"; unificar.",
+      "- Uso de la tierra: la descripción de bosques cerrados parece de un predio mayor a 1 ha; confirmar.",
+      "- Gaceta Oficial de la Resolución N° 142 (1991): el número 38.867 no corresponde a esa fecha; confirmar contra el texto oficial.",
+      "- Siembra compensatoria: 24 árboles por 1 árbol caído por causas naturales; confirmar el criterio.",
+      "- Accesibilidad: falta el tramo intermedio, ilegible en el escaneo.",
+      "- Falta DAP, altura comercial y método de cálculo del volumen del árbol.",
+      "- Secciones 4 a 7: confirmar en campo (semilleros, vivero, afectación, industria, productos forestales)."
+    ].join("\n");
+    return { items: [i], cur: null };
+  }
+  function load() {
+    try {
+      var r = localStorage.getItem(KEY);
+      if (r) { var s = JSON.parse(r); if (s && Array.isArray(s.items)) { s.cur = null; s.items.forEach(function (it) { it.aprovArb = it.aprovArb || []; it.salv = it.salv || []; fixAreas(it); }); return s; } }
+    } catch (e) {}
+    return seed();
+  }
+  var S = load(), open = { 0: true }, pt = null;
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+  function persist(now) { clearTimeout(pt); if (now) save(); else pt = setTimeout(save, 300); }
+  function cur() { return S.items.filter(function (i) { return i.id === S.cur; })[0]; }
+  function getP(o, p) { return p.split(".").reduce(function (x, k) { return x == null ? x : x[k]; }, o); }
+  function setP(o, p, v) { var ks = p.split("."), last = ks.pop(); ks.reduce(function (x, k) { return x[k]; }, o)[last] = v; }
+  function fid(p) { return "g_" + p.replace(/\./g, "_"); }
+
+  /* ---------- fotos ---------- */
+  var IMG = { mem: {}, db: null };
+  try {
+    var rq0 = indexedDB.open("regional1-fotos", 1);
+    rq0.onupgradeneeded = function () { rq0.result.createObjectStore("f"); };
+    rq0.onsuccess = function () { IMG.db = rq0.result; hydrateImgs(); };
+  } catch (e) {}
+  function putImg(id, url) { IMG.mem[id] = url; try { if (IMG.db) IMG.db.transaction("f", "readwrite").objectStore("f").put(url, id); } catch (e) {} }
+  function delImg(id) { delete IMG.mem[id]; try { if (IMG.db) IMG.db.transaction("f", "readwrite").objectStore("f").delete(id); } catch (e) {} }
+  function getImg(id, cb) {
+    if (IMG.mem[id]) { cb(IMG.mem[id]); return; }
+    if (!IMG.db) { cb(null); return; }
+    try {
+      var rq = IMG.db.transaction("f").objectStore("f").get(id);
+      rq.onsuccess = function () { if (rq.result) IMG.mem[id] = rq.result; cb(rq.result || null); };
+      rq.onerror = function () { cb(null); };
+    } catch (e) { cb(null); }
+  }
+  function hydrateImgs() {
+    Array.prototype.forEach.call(view.querySelectorAll("img[data-img]"), function (im) { getImg(im.getAttribute("data-img"), function (u) { if (u) im.src = u; }); });
+  }
+  function shrink(file, cb) {
+    var url = URL.createObjectURL(file), im = new Image();
+    im.onload = function () {
+      var k = Math.min(1, 1280 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); cb(c.toDataURL("image/jpeg", 0.75));
+    };
+    im.onerror = function () { URL.revokeObjectURL(url); cb(null); };
+    im.src = url;
+  }
+  var photoPath = null;
+  function mkInput(cam) {
+    var el = document.createElement("input");
+    el.type = "file"; el.accept = "image/*"; if (cam) el.setAttribute("capture", "environment");
+    el.style.cssText = "position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0";
+    el.setAttribute("aria-hidden", "true"); el.tabIndex = -1; el.id = cam ? "camIn1" : "galIn1";
+    document.body.appendChild(el); el.addEventListener("change", onPhoto); return el;
+  }
+  function onPhoto(e) {
+    var f = e.target.files && e.target.files[0]; e.target.value = "";
+    if (!f || !photoPath || !cur()) return;
+    var path = photoPath; toast("Guardando foto…");
+    shrink(f, function (data) {
+      if (!data) { toast("No se pudo leer la foto. Inténtalo otra vez."); return; }
+      var row = getP(cur(), path); if (!row) return;
+      if (row.img) delImg(row.img);
+      row.img = "p" + uid(); putImg(row.img, data);
+      var d = new Date();
+      if (!row.hora) row.hora = pad(d.getHours()) + ":" + pad(d.getMinutes());
+      if (!row.fecha) row.fecha = today();
+      if (!row.gps) autoRow("fotos", row);
+      persist(true); render(); toast("Foto guardada");
+    });
+  }
+  var camIn = mkInput(true), galIn = mkInput(false);
+
+  /* ---------- GPS ---------- */
+  function pair(co) {
+    var s = cur().cs.sistema;
+    if (s === "UTM" && A.toUTM) {
+      var u = A.toUTM(co.latitude, co.longitude);
+      return { n: String(u.N), e: String(u.E), zone: String(u.zone), txt: "UTM " + u.zone + u.hemi + " N " + u.N + " E " + u.E };
+    }
+    var la = co.latitude.toFixed(6), lo = co.longitude.toFixed(6);
+    return { n: la, e: lo, zone: "", txt: la + ", " + lo };
+  }
+  function freshFix() { return A.gps && A.gps.on && A.gps.last && Date.now() - A.gps.last.t < 60000 ? A.gps.last : null; }
+  function getPos(cb, done) {
+    A.getFix({ maxAge: 8000, done: done, fail: toast, cb: function (f) { cb({ latitude: f.lat, longitude: f.lon, altitude: f.alt, accuracy: f.acc }); } });
+  }
+  function autoRow(p, row) {
+    var f = freshFix(), d = new Date();
+    if (p === "fotos") { row.hora = pad(d.getHours()) + ":" + pad(d.getMinutes()); row.fecha = today(); }
+    if (!f) return;
+    var pr = pair({ latitude: f.lat, longitude: f.lon });
+    if (p === "puntos" || p === "arboles") { row.norte = pr.n; row.este = pr.e; if (pr.zone && !cur().cs.huso) cur().cs.huso = pr.zone; }
+    else if (p === "fotos") row.gps = pr.txt;
+  }
+  function setField(p, v) { setP(cur(), p, v); var el = $(fid(p)); if (el) el.value = v; persist(); if (/\.(norte|este)$/.test(p)) refreshPred(); }
+
+  /* ---------- piezas de formulario ---------- */
+  function F(p, label, o) {
+    o = o || {};
+    var v = getP(cur(), p); if (v == null) v = "";
+    var id = fid(p), h = '<div class="field"><label for="' + id + '">' + label + "</label>";
+    if (o.area) h += '<textarea id="' + id + '" data-p="' + p + '"' + (o.rows ? ' style="min-height:' + o.rows + 'px"' : "") + ">" + esc(v) + "</textarea>";
+    else if (o.opts) h += '<select id="' + id + '" data-p="' + p + '">' + o.opts.map(function (x) { return "<option" + (x === v ? " selected" : "") + ">" + esc(x) + "</option>"; }).join("") + "</select>";
+    else if (o.gps) h += '<div class="inl"><input id="' + id + '" data-p="' + p + '" type="text" value="' + esc(v) + '" autocomplete="off"><button type="button" data-gps="' + p + '">GPS</button></div>';
+    else h += '<input id="' + id + '" data-p="' + p + '" type="' + (o.type || "text") + '" value="' + esc(v) + '"' + (o.mode ? ' inputmode="' + o.mode + '"' : "") + (o.list ? ' list="' + o.list + '"' : "") + (o.ph ? ' placeholder="' + esc(o.ph) + '"' : "") + ' autocomplete="off">';
+    return h + "</div>";
+  }
+  function R2(a, b) { return '<div class="row">' + a + b + "</div>"; }
+  function rowCard(title, del, inner) {
+    return '<div class="rowc"><div class="rowc-h"><span class="rn">' + title + "</span>" + (del ? '<button type="button" class="quiet danger" data-del="' + del + '">Quitar</button>' : "") + "</div>" + inner + "</div>";
+  }
+  function addBtn(p, text) { return '<button type="button" data-add="' + p + '">+ ' + text + "</button>"; }
+  function sub(t) { return '<div class="subhead">' + t + "</div>"; }
+  function sec(n, title, badge, body) {
+    return '<details class="sec" data-sec="' + n + '"' + (open[n] ? " open" : "") + "><summary><span>" + title + "</span>" + (badge ? '<span class="badge">' + badge + "</span>" : "") + '</summary><div class="secbody">' + body + "</div></details>";
+  }
+
+  /* ---------- listas de árboles (riesgo, aprovechamiento, salvamento) ---------- */
+  var LISTS = [];
+  var LNAME = { arboles: "Árboles en riesgo", aprovArb: "Árboles de aprovechamiento", salv: "Árboles de salvamento" };
+  function arbolCard(a, n, key) {
+    var b = key + "." + n + ".", inner = F(b + "especie", "Especie (nombre común)", { list: "especies" }) + F(b + "cient", "Nombre científico") + '<div id="veda' + key + n + '"></div>' +
+      F(b + "grupo", "Grupo de densidad (se elige solo según la especie)", { opts: GOPTS }) + '<div class="calc" id="dmc' + key + n + '"></div>' +
+      F(b + "metodo", "Método de cálculo del volumen", { opts: [M_PIE, M_SM, M_MAN] });
+    if (a.metodo === M_PIE) inner += R2(F(b + "cap", "CAP (cm)", { mode: "decimal" }), F(b + "altura", "Altura comercial (m)", { mode: "decimal" }));
+    else if (a.metodo === M_SM) {
+      inner += '<p class="hint">V = (A₁ + A₂) / 2 × L por troza; el volumen del árbol es la suma. Diámetros en cm, longitud en m.</p>' +
+        (a.trozas || []).map(function (t, m) {
+          var c = b + "trozas." + m + ".";
+          return rowCard("Troza " + (m + 1), b + "trozas." + m, R2(F(c + "d1", "Diámetro mayor (cm)", { mode: "decimal" }), F(c + "d2", "Diámetro menor (cm)", { mode: "decimal" })) +
+            R2(F(c + "L", "Longitud (m)", { mode: "decimal" }), '<div class="field"><span class="lbl">Volumen (m³)</span><div class="calc" id="trv' + key + n + "_" + m + '" style="padding-top:14px"><b>' + fmtV(smalian(t)) + "</b></div></div>"));
+        }).join("") + addBtn(key + "." + n + ".trozas", "Agregar troza") + F(b + "altura", "Altura comercial (m)", { mode: "decimal" });
+    } else inner += R2(F(b + "vol", "Volumen (m³)", { mode: "decimal" }), F(b + "altura", "Altura comercial (m)", { mode: "decimal" })) + F(b + "cap", "CAP (cm), si se conoce", { mode: "decimal" });
+    inner += '<div class="calc" id="arv' + key + n + '"></div>' +
+      R2(F(b + "norte", cur().cs.sistema === "UTM" ? "Norte (m)" : "Latitud", { mode: "decimal" }), F(b + "este", cur().cs.sistema === "UTM" ? "Este (m)" : "Longitud", { mode: "decimal" })) +
+      '<button type="button" data-gpspt="' + key + "." + n + '">Tomar GPS del árbol</button><div class="calc" id="pst' + key + n + '"></div>' + F(b + "obs", "Observación", { area: 1 }) + treePhotos(a, n, key);
+    return rowCard("Árbol N° " + (n + 1), key + "." + n, inner);
+  }
+  var GOPTS = ["", "Dura (50 cm)", "Semidura (60 cm)", "Blanda (70 cm)", "Samán (105 cm)"], GLAB = { 50: "Dura (50 cm)", 60: "Semidura (60 cm)", 70: "Blanda (70 cm)", 105: "Samán (105 cm)" };
+  /* Fotografías del árbol: hasta 2, con el mismo formato de la reseña fotográfica */
+  function treePhotos(a, n, key) {
+    var fl = a.fotos || [], base = key + "." + n + ".fotos.";
+    return sub("Fotografías del árbol (máximo 2)") + fl.map(function (f, m) {
+      var b = base + m + ".";
+      var ph = '<div class="photo">' + (f.img ? '<img class="thumb" data-img="' + esc(f.img) + '" alt="Fotografía del árbol ' + (n + 1) + '">' : '<div class="nophoto">Sin foto</div>') +
+        '<div class="btns"><button type="button" data-photo="' + base + m + '">' + (f.img ? "Repetir foto" : "Tomar foto") + '</button><button type="button" class="quiet" data-gallery="' + base + m + '">Galería</button></div></div>';
+      return rowCard("Foto " + (m + 1), base + m, ph + R2(F(b + "fecha", "Fecha", { type: "date" }), F(b + "hora", "Hora", { type: "time" })) + F(b + "gps", "Coordenadas de la toma", { gps: 1 }) + F(b + "desc", "Pie de foto", { area: 1 }));
+    }).join("") + (fl.length < 2 ? '<button type="button" data-treefoto="' + key + "." + n + '">+ Tomar foto del árbol</button>' : '<p class="fine">Ya tiene las 2 fotos. Quita una para tomar otra.</p>');
+  }
+  /* Todas las fotos del informe: las generales y las de cada árbol, en orden */
+  function allFotos(i) {
+    var out = i.fotos.map(function (f) { return { f: f, o: "General" }; });
+    LISTS.forEach(function (k) { i[k].forEach(function (a, n) { (a.fotos || []).forEach(function (f) { out.push({ f: f, o: LNAME[k] + ", árbol N° " + (n + 1) + (a.especie ? " (" + a.especie + ")" : "") }); }); }); });
+    return out;
+  }
+  function arbolBlock(key, hint) {
+    var i = cur();
+    return '<p class="hint">' + hint + "</p>" + i[key].map(function (a, n) { return arbolCard(a, n, key); }).join("") + addBtn(key, "Agregar árbol") + '<div class="calcbox"><span id="tot_' + key + '"></span></div>';
+  }
+  function updateArbol(key, n) {
+    var i = cur(), a = i[key][n]; if (!a) return;
+    var v = arbolVol(a);
+    if (a.metodo !== M_MAN) a.vol = v == null ? "" : v.toFixed(3);
+    var el = $("arv" + key + n);
+    if (el) {
+      var txt = [], cap = num(a.cap);
+      if (cap > 0) txt.push("DAP " + (cap / 3.1416).toFixed(1) + " cm");
+      txt.push("Volumen " + (v == null ? "—" : v.toFixed(3) + " m³")); el.textContent = txt.join(" · ");
+    }
+    (a.trozas || []).forEach(function (t, m) { var te = $("trv" + key + n + "_" + m); if (te) te.innerHTML = "<b>" + fmtV(smalian(t)) + "</b>"; });
+    if (A.dmc) {
+      var inf = A.dmc.info(a.especie, a.cient, ""), lab = inf.src === "lista" ? GLAB[inf.dmc] : "";
+      if (lab) { a.gAuto = true; if (a.grupo !== lab) { a.grupo = lab; persist(); } }
+      else if (a.gAuto) { a.gAuto = false; a.grupo = ""; persist(); }
+      var ge = $(fid(key + "." + n + ".grupo")); if (ge && ge.value !== a.grupo) ge.value = a.grupo;
+    }
+    var de = $("dmc" + key + n);
+    if (de && A.dmc) de.innerHTML = A.dmc.html(A.dmc.info(a.especie, a.cient, a.grupo), dapOf(a));
+    if (A.veda) A.veda.show($("veda" + key + n), key + n, a.especie, a.cient);
+  }
+  function dapOf(a) { var cap = num(a.cap); return cap > 0 ? cap / 3.1416 : NaN; }
+  function dmcRes(a) { return A.dmc ? A.dmc.check(A.dmc.info(a.especie, a.cient, a.grupo), dapOf(a)) : { ok: null }; }
+  function updateTotal(key) {
+    var i = cur(); if (!i) return;
+    var el = $("tot_" + key); if (!el) return;
+    var t = 0; i[key].forEach(function (a) { var v = arbolVol(a); if (v != null) t += v; });
+    var extra = "";
+    if (i[key].length) { var ok = 0, ver = 0; i[key].forEach(function (a) { var r = dmcRes(a); if (r.ok !== null) { ver++; if (r.ok) ok++; } }); if (ver) extra = " · Cumplen el diámetro mínimo: " + ok + " de " + ver + " verificados"; }
+    el.textContent = "Volumen total: " + t.toFixed(3) + " m³ en " + i[key].length + (i[key].length === 1 ? " árbol" : " árboles") + extra;
+  }
+
+  /* ---------- lista y planilla ---------- */
+  function renderList() {
+    var items = S.items.slice().sort(function (a, b) { return String(b.g.fecha).localeCompare(String(a.g.fecha)); });
+    return '<section class="card"><h2>Informes de inspección</h2>' +
+      '<p class="fine">Cada informe reúne los datos de una inspección técnica de una solicitud de desforestación con fines agrícolas. Llénalo en campo y exporta a Excel.</p>' +
+      (items.length ? "" : '<p class="hint">Aún no hay informes. Crea el primero con el botón de abajo.</p>') +
+      '<ul class="ilist">' + items.map(function (i) {
+        return '<li><div class="t">' + esc(i.g.predio || "Predio sin nombre") + '<div class="sub">' + esc(fechaFmt(i.g.fecha)) + " · " + esc(i.sol.nombre || "sin solicitante") + "</div></div>" +
+          '<div class="item-actions"><button type="button" class="primary" style="min-height:44px;font-size:16px" data-open="' + i.id + '">Abrir</button>' +
+          '<button type="button" class="quiet danger" data-delinf="' + i.id + '">Eliminar</button></div></li>';
+      }).join("") + '</ul><button type="button" data-new>+ Nuevo informe</button></section>';
+  }
+  /* ---------- Áreas de la solicitud: reserva, plantación y afectación ---------- */
+  var eiaNote = "", lastPaint = 0, amemo = {};
+  function areaPoly(i, k) {
+    var Pd = A.predio, a = i && i.areas && i.areas[k]; if (!Pd || !a || !String(a.txt || "").trim() || !A.toUTM) return null;
+    var zone = parseInt(i.cs && i.cs.huso, 10) || 19, dat = (!a.datum || a.datum === SAME) ? (i.pred && i.pred.datum) : a.datum;
+    var key = dat + "|" + zone + "|" + a.txt, m = amemo[i.id + k];
+    if (m && m.k === key) return m.p;
+    var v = Pd.parseTxt(a.txt), pl = null;
+    if (v.length >= 3) pl = v.map(function (x) { var u = Pd._t.vertToUtm(x[0], x[1], dat, zone); return [u.E, u.N]; });
+    amemo[i.id + k] = { k: key, p: pl }; return pl;
+  }
+  function inside(pt, pl) {
+    var c = false;
+    for (var a = 0, j = pl.length - 1; a < pl.length; j = a++) {
+      var xi = pl[a][0], yi = pl[a][1], xj = pl[j][0], yj = pl[j][1];
+      if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi) c = !c;
+    }
+    return c;
+  }
+  function nearest(pt, pl) {
+    var best = { d: Infinity, q: null };
+    for (var a = 0, j = pl.length - 1; a < pl.length; j = a++) {
+      var ax = pl[j][0], ay = pl[j][1], bx = pl[a][0], by = pl[a][1], dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy, t = L ? ((pt[0] - ax) * dx + (pt[1] - ay) * dy) / L : 0;
+      t = Math.max(0, Math.min(1, t)); var px = ax + t * dx, py = ay + t * dy, d = Math.sqrt((pt[0] - px) * (pt[0] - px) + (pt[1] - py) * (pt[1] - py));
+      if (d < best.d) best = { d: d, q: [px, py] };
+    }
+    return best;
+  }
+  var DIRS = ["norte", "noreste", "este", "sureste", "sur", "suroeste", "oeste", "noroeste"];
+  function dirTo(pt, q) { var ang = Math.atan2(q[0] - pt[0], q[1] - pt[1]) * 180 / Math.PI; return DIRS[Math.round(((ang + 360) % 360) / 45) % 8]; }
+  function fmtD(d) { return d < 1000 ? Math.round(d) + " m" : (d / 1000).toFixed(1).replace(".", ",") + " km"; }
+  function polyHa(pl) { var s = 0; for (var a = 0; a < pl.length; a++) { var p = pl[a], q = pl[(a + 1) % pl.length]; s += p[0] * q[1] - q[0] * p[1]; } return Math.abs(s) / 2 / 10000; }
+  function lc(t) { return t.charAt(0).toLowerCase() + t.slice(1); }
+  function fixOf() { var f = A.gps && A.gps.last; return f && Date.now() - f.t < 60000 ? f : null; }
+  function mePt(f) { if (!f || !A.toUTM) return null; var u = A.toUTM(f.lat, f.lon); return [u.E, u.N]; }
+  function nAreas(i) { var n = 0; AREAS.forEach(function (ar) { if (areaPoly(i, ar.k)) n++; }); return n; }
+  function areaInfo(i, ar) {
+    var a = i.areas[ar.k], pl = areaPoly(i, ar.k);
+    if (!String(a.txt || "").trim()) return "Sin vértices cargados.";
+    if (!pl) return '<span style="color:#b00020">Faltan vértices: se necesitan al menos 3 (Norte y Este).</span>';
+    var h = pl.length + " vértices · " + polyHa(pl).toFixed(2).replace(".", ",") + " ha", ppl = A.predio && A.predio.poly(i);
+    if (!ppl) return h + "<br>Carga el croquis del predio para comprobar si el área queda dentro.";
+    var out = pl.filter(function (p) { return !inside(p, ppl); }).length;
+    return h + (out === 0 ? '<br><b style="color:#1d5a38">✔ Dentro del predio</b>' : '<br><b style="color:#b00020">✖ Fuera del predio: ' + out + " de " + pl.length + " vértices caen fuera del lindero.</b> Revisa el datum o los vértices.");
+  }
+  function whereHtml(i, f) {
+    var pt = mePt(f); if (!pt) return "Sin posición del GPS.";
+    var pl = A.predio && A.predio.poly(i), h = [], any = false;
+    if (pl) {
+      any = true;
+      if (inside(pt, pl)) h.push('<b style="color:#1d5a38">✔ Estás dentro del predio.</b>');
+      else { var n = nearest(pt, pl); h.push('<b style="color:#b00020">✖ Estás fuera del predio</b>, a ' + fmtD(n.d) + " del lindero (hacia el " + dirTo(pt, n.q) + ")."); }
+    }
+    AREAS.forEach(function (ar) {
+      var apl = areaPoly(i, ar.k); if (!apl) return; any = true;
+      if (inside(pt, apl)) h.push('<b style="color:' + ar.col + '">● Estás en el ' + lc(ar.t) + ".</b>");
+      else { var n2 = nearest(pt, apl); h.push("Estás a <b>" + fmtD(n2.d) + "</b> del " + lc(ar.t) + " (hacia el " + dirTo(pt, n2.q) + ")."); }
+    });
+    if (!any) return "Carga el croquis del predio y las áreas para saber dónde estás.";
+    return h.join("<br>") + '<br><span class="fine">GPS ±' + Math.round(f.acc || 0) + " m</span>";
+  }
+  function svgAll(i, f) {
+    var Pd = A.predio, pl = Pd && Pd.poly(i), ps = [], me = mePt(f);
+    AREAS.forEach(function (ar) { var p = areaPoly(i, ar.k); if (p) ps.push({ ar: ar, p: p }); });
+    if (!pl && !ps.length) return "";
+    var pts = (pl || []).slice(); ps.forEach(function (x) { pts = pts.concat(x.p); }); if (me) pts.push(me);
+    var W = 320, H = 290, m = 30, xs = pts.map(function (p) { return p[0]; }), ys = pts.map(function (p) { return p[1]; });
+    var minE = Math.min.apply(null, xs), maxE = Math.max.apply(null, xs), minN = Math.min.apply(null, ys), maxN = Math.max.apply(null, ys), dE = Math.max(maxE - minE, 1), dN = Math.max(maxN - minN, 1);
+    var s = Math.min((W - 2 * m) / dE, (H - 2 * m) / dN), ox = (W - dE * s) / 2, oy = (H - dN * s) / 2;
+    function X(e) { return (ox + (e - minE) * s).toFixed(1); }
+    function Y(n) { return (H - oy - (n - minN) * s).toFixed(1); }
+    function pstr(p) { return p.map(function (q) { return X(q[0]) + "," + Y(q[1]); }).join(" "); }
+    var h = '<svg viewBox="0 0 ' + W + " " + (H + 50) + '" width="100%" role="img" aria-label="Croquis del predio con las áreas de reserva, plantación y afectación" style="background:#fff;border:1px solid #ccc;border-radius:8px;max-width:520px">';
+    if (pl) {
+      h += '<polygon points="' + pstr(pl) + '" fill="#f7f7f0" stroke="#222" stroke-width="1.5"/>';
+      pl.forEach(function (p, n) { h += '<circle cx="' + X(p[0]) + '" cy="' + Y(p[1]) + '" r="2.5" fill="#222"/><text x="' + (+X(p[0]) + 4) + '" y="' + (+Y(p[1]) - 4) + '" font-size="8" fill="#222">P' + (n + 1) + "</text>"; });
+    }
+    ps.forEach(function (x) {
+      h += '<polygon points="' + pstr(x.p) + '" fill="' + x.ar.fill + '" fill-opacity="0.85" stroke="' + x.ar.col + '" stroke-width="1.6"/>';
+      var cx = x.p.reduce(function (a, p) { return a + p[0]; }, 0) / x.p.length, cy = x.p.reduce(function (a, p) { return a + p[1]; }, 0) / x.p.length;
+      h += '<text x="' + X(cx) + '" y="' + Y(cy) + '" font-size="9" font-weight="bold" text-anchor="middle" fill="' + x.ar.col + '">' + x.ar.s + "</text>";
+    });
+    if (me) h += '<circle cx="' + X(me[0]) + '" cy="' + Y(me[1]) + '" r="6" fill="#1565c0" stroke="#fff" stroke-width="2"/><text x="' + (+X(me[0]) + 9) + '" y="' + (+Y(me[1]) + 3) + '" font-size="9" font-weight="bold" fill="#1565c0">Tú</text>';
+    var Ls = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000], L = Ls[0];
+    for (var k = 0; k < Ls.length; k++) if (Ls[k] * s >= 40 && Ls[k] * s <= 130) { L = Ls[k]; break; }
+    h += '<g stroke="#222" stroke-width="1.5"><line x1="12" y1="' + (H - 12) + '" x2="' + (12 + L * s).toFixed(1) + '" y2="' + (H - 12) + '"/><line x1="12" y1="' + (H - 16) + '" x2="12" y2="' + (H - 8) + '"/><line x1="' + (12 + L * s).toFixed(1) + '" y1="' + (H - 16) + '" x2="' + (12 + L * s).toFixed(1) + '" y2="' + (H - 8) + '"/></g><text x="12" y="' + (H - 18) + '" font-size="9">' + (L >= 1000 ? L / 1000 + " km" : L + " m") + "</text>";
+    h += '<g><polygon points="' + (W - 20) + ",12 " + (W - 26) + ",28 " + (W - 14) + ',28" fill="#222"/><text x="' + (W - 20) + '" y="40" font-size="10" text-anchor="middle" font-weight="bold">N</text></g>';
+    var lg = [["#f7f7f0", "#222", "Predio"]].concat(AREAS.map(function (ar) { return [ar.fill, ar.col, ar.t]; }));
+    lg.forEach(function (x, n) { var lx = 10 + (n % 2) * 150, ly = H + 8 + Math.floor(n / 2) * 16; h += '<rect x="' + lx + '" y="' + ly + '" width="12" height="10" fill="' + x[0] + '" stroke="' + x[1] + '"/><text x="' + (lx + 17) + '" y="' + (ly + 9) + '" font-size="9">' + x[2] + "</text>"; });
+    if (me) h += '<circle cx="' + (10 + 6) + '" cy="' + (H + 8 + 32 + 5) + '" r="5" fill="#1565c0"/><text x="27" y="' + (H + 8 + 32 + 9) + '" font-size="9">Tu posición (GPS)</text>';
+    return h + "</svg>";
+  }
+  function refreshAreas() {
+    var i = cur(); if (!i) return;
+    AREAS.forEach(function (ar) { var el = $("areaInfo_" + ar.k); if (el) el.innerHTML = areaInfo(i, ar); });
+    var s = svgAll(i, fixOf()), a1 = $("areasSvg"), a2 = $("predSvg");
+    if (a1) a1.innerHTML = s; if (a2) a2.innerHTML = s;
+    paintWhere();
+  }
+  function paintWhere() {
+    var box = $("whereBox"), i = cur(); if (!box || !i) return;
+    var f = fixOf();
+    box.innerHTML = f ? whereHtml(i, f) : "Esperando la señal del GPS… Sal a cielo abierto y revisa que la ubicación del teléfono esté activa.";
+  }
+  function onGps(f) {
+    if (!f || view.hidden || !cur() || Date.now() - lastPaint < 1500) return;
+    lastPaint = Date.now(); refreshAreas();
+  }
+  function splitEia(all) {
+    var Pd = A.predio, pos = [], re = /reserva|plantaci[oó]n|afectaci[oó]n/gi, m, best = {};
+    while ((m = re.exec(all))) pos.push({ at: m.index, w: m[0].toLowerCase() });
+    pos.forEach(function (p, n) {
+      var key = /^reserva/.test(p.w) ? "reserva" : /^plantaci/.test(p.w) ? "plantacion" : "afectacion";
+      var rows = Pd.parsePdfText(all.slice(p.at, n + 1 < pos.length ? pos[n + 1].at : all.length));
+      if (rows.length >= 3 && (!best[key] || rows.length > best[key].rows.length)) best[key] = { rows: rows };
+    });
+    return best;
+  }
+  function loadEia() {
+    var Pd = A.predio; if (!Pd || !Pd.readRaw) { toast("El lector de PDF no está disponible."); return; }
+    Pd.pick(function (f) {
+      if (!(f.type === "application/pdf" || /\.pdf$/i.test(f.name || ""))) { toast("Elige el informe en PDF."); return; }
+      toast("Leyendo el informe…");
+      Pd.readRaw(f, 40).then(function (all) {
+        var i = cur(); if (!i) return;
+        var res = splitEia(all), canoa = /la\s+canoa/i.test(all), wgs = /regven|sirgas|wgs\s*-?\s*84/i.test(all) && !canoa, msgs = [];
+        AREAS.forEach(function (ar) {
+          var r = res[ar.k];
+          if (r) { var a = i.areas[ar.k]; a.txt = r.rows.map(function (x) { return x[1] + " " + x[2]; }).join("\n"); a.arch = f.name || ""; a.datum = canoa ? Pd.DAT_CANOA : wgs ? Pd.DAT_WGS : SAME; msgs.push(ar.t + ": " + r.rows.length + " vértices"); }
+          else msgs.push(ar.t + ": no encontré su cuadro de coordenadas, escríbelo o cárgalo aparte");
+        });
+        var hu = (/huso\s*(\d{2})/i.exec(all) || [])[1]; if (hu && !i.cs.huso) i.cs.huso = hu;
+        eiaNote = "Informe leído (" + esc(f.name || "PDF") + "). " + msgs.map(esc).join(". ") + ". Revisa en el croquis que cada área quede donde corresponde.";
+        persist(true); render(); window.scrollTo(0, 0);
+      }, function (er) { toast(er && er.message === "net" ? "No se pudo descargar el lector de PDF. Revisa tu internet." : "No se pudo leer el PDF."); });
+    });
+  }
+  function loadAreaPdf(k) {
+    var Pd = A.predio; if (!Pd || !cur()) return;
+    Pd.load(function (r) {
+      if (r.err) { toast(r.err); return; }
+      var i = cur(), a = i.areas[k]; a.txt = r.txt; a.arch = r.name || ""; a.datum = r.canoa ? Pd.DAT_CANOA : r.regven ? Pd.DAT_WGS : SAME;
+      if (r.huso && !i.cs.huso) i.cs.huso = r.huso;
+      persist(true); render(); toast("Se cargaron " + r.n + " vértices.");
+    });
+  }
+  function renderAreas(i) {
+    var Pd = A.predio, dats = Pd ? [SAME, Pd.DAT_CANOA, Pd.DAT_WGS] : [SAME];
+    var h = '<p class="hint">El solicitante presenta un informe de impacto ambiental con tres áreas dentro del predio: reserva, plantación y afectación. Carga el informe en PDF o escribe los vértices de cada área (Norte y Este, uno por línea).</p>' +
+      '<button type="button" class="primary" data-eia="1">Cargar informe de impacto ambiental (PDF)</button>' + (eiaNote ? '<p class="fine">' + eiaNote + "</p>" : "");
+    AREAS.forEach(function (ar) {
+      var a = i.areas[ar.k];
+      h += sub(ar.t) + F("areas." + ar.k + ".datum", "Datum de las coordenadas", { opts: dats }) + F("areas." + ar.k + ".txt", "Vértices (Norte Este, uno por línea)", { area: 1, rows: 120 }) +
+        '<button type="button" class="quiet" data-areapdf="' + ar.k + '">Cargar solo esta área (PDF)</button>' + (a.arch ? '<p class="fine">Archivo: ' + esc(a.arch) + "</p>" : "") + '<div class="calc" id="areaInfo_' + ar.k + '"></div>';
+    });
+    return h + sub("¿Dónde estoy?") + '<p class="hint">Con el GPS activo te dice si estás dentro del predio o de cada área, o a qué distancia estás.</p><div class="calc" id="whereBox"></div><button type="button" data-where="1">Actualizar mi ubicación</button><div id="areasSvg"></div>';
+  }
+
+  function renderForm() {
+    var i = cur(), sis = i.cs.sistema, labE = sis === "UTM" ? "Este (m)" : "Longitud", labN = sis === "UTM" ? "Norte (m)" : "Latitud";
+    var s0 = F("g.fecha", "Fecha de la inspección", { type: "date" }) + F("g.tecnico", "Técnico inspector") + F("g.unidadTec", "Unidad del técnico") +
+      F("g.tipo", "Tipo de trámite", { ph: "Ej.: Desforestación con fines agrícolas" }) + F("g.objetivo", "Objetivo de la inspección", { area: 1, rows: 110 }) +
+      R2(F("g.solicitud", "Solicitud N° (SIFORTRAT)"), F("g.fsol", "Fecha de la solicitud", { type: "date" })) + F("g.tramite", "Trámite N°") +
+      F("g.predio", "Nombre del predio") + R2(F("g.superficie", "Superficie (ha)", { mode: "decimal" }), F("g.juridica", "Condición jurídica", { opts: ["", "Tierra INTI", "Privado", "Baldío", "Ejido"] })) +
+      R2(F("g.estado", "Estado"), F("g.municipio", "Municipio")) + R2(F("g.parroquia", "Parroquia"), F("g.sector", "Sector")) +
+      sub("Datos del solicitante") + F("sol.nombre", "Nombre y apellido") + R2(F("sol.ci", "Cédula / RIF"), F("sol.tel", "Teléfono", { type: "tel" }));
+    var s1 = '<p class="hint">Con el GPS automático activo, los puntos nuevos se llenan solos. En el punto de ubicación toca Tomar GPS.</p>' +
+      R2(F("cs.sistema", "Sistema usado", { opts: ["UTM", "Geográficas"] }), F("cs.datum", "Datum (p. ej. REGVEN)")) + F("cs.huso", "Huso", { mode: "numeric" }) +
+      i.puntos.map(function (p, n) {
+        var b = "puntos." + n + ".";
+        return rowCard("Punto " + (n + 1), "puntos." + n, F(b + "v", "Vértice (PU, V1, V2…)") + R2(F(b + "este", labE, { mode: "decimal" }), F(b + "norte", labN, { mode: "decimal" })) + F(b + "obs", "Observación") +
+          '<button type="button" data-gpspt="puntos.' + n + '">Tomar GPS</button>');
+      }).join("") + addBtn("puntos", "Agregar punto") +
+      sub("Croquis del predio (límites)") + '<p class="hint">Carga el croquis en PDF: la app lee el cuadro de coordenadas y, al tomar los puntos de los árboles, te dice si están dentro del predio. También puedes escribir o pegar los vértices (Norte y Este, uno por línea).</p><p class="hint"><b>Si el predio no tiene croquis:</b> camina por el lindero y toca «Tomar vértice con GPS» en cada esquina, en orden y rodeando el predio. La app promedia unos 10 s de lecturas en cada punto. Quédate quieto y a cielo abierto.</p>' +
+      '<button type="button" data-croq="1">Cargar croquis (PDF)</button>' + '<button type="button" data-croqadd="1">Tomar vértice con GPS</button><button type="button" data-croqdel="1">Quitar el último vértice</button>' + (i.pred && i.pred.arch ? '<p class="fine">Croquis: ' + esc(i.pred.arch) + "</p>" : "") +
+      F("pred.datum", "Datum de las coordenadas del croquis", { opts: A.predio ? [A.predio.DAT_CANOA, A.predio.DAT_WGS, A.predio.DAT_UNK] : [""] }) +
+      F("pred.txt", "Vértices del lindero (Norte Este, uno por línea)", { area: 1, rows: 200 }) + '<div class="calc" id="predInfo"></div><div id="predSvg"></div>' + F("pred.cols", "Colindantes de cada lado (uno por línea, empezando por P1–P2)", { area: 1, rows: 90 }) + '<button type="button" data-croqpdf="1">Descargar croquis (PDF)</button>' +
+      '<div class="field"><label for="predChkV">¿No sabes el datum? Párate en un vértice y compáralo con el GPS</label><select id="predChkV"></select></div><button type="button" data-croqchk="1">Comprobar datum con GPS</button><div class="calc" id="predChk"></div><div class="calc" id="predSum"></div>';
+    var s2 = '<p class="hint">Describe la solicitud: número, fecha, solicitante, especie y motivo.</p>' + F("desc", "Descripción general de la solicitud", { area: 1, rows: 150 });
+    var s3 = F("sitio.ubic", "Ubicación y actividad económica", { area: 1 }) + sub("Tenencia de la tierra") +
+      R2(F("sitio.tenDoc", "Documento de tenencia N°"), F("sitio.tenFecha", "Fecha del documento", { type: "date" })) + F("sitio.tenReg", "Registro u ente que lo emite") + F("sitio.tenNota", "Observación sobre la tenencia (carta agraria, título)", { area: 1 }) +
+      F("sitio.sup", "Superficie, según el documento") + F("sitio.acceso", "Accesibilidad", { area: 1 }) + F("sitio.hidro", "Hidrografía", { area: 1 }) + F("sitio.uso", "Uso actual de la tierra", { area: 1 }) +
+      sub("Tipo de bosque") + F("sitio.bnat", "Bosque natural", { area: 1 }) + F("sitio.bplant", "Bosque plantado (superficie, edad, código de registro)", { area: 1 });
+    var s4 = renderAreas(i);
+    var s10 = '<p class="hint">Cada foto lleva fecha, hora y coordenadas. El pie de foto es la descripción.</p><button type="button" class="primary" data-newphoto>Tomar foto nueva</button>' +
+      i.fotos.map(function (f, n) {
+        var b = "fotos." + n + ".";
+        var ph = '<div class="photo">' + (f.img ? '<img class="thumb" data-img="' + esc(f.img) + '" alt="Fotografía ' + (n + 1) + '">' : '<div class="nophoto">Sin foto</div>') +
+          '<div class="btns"><button type="button" data-photo="fotos.' + n + '">' + (f.img ? "Repetir foto" : "Tomar foto") + '</button><button type="button" class="quiet" data-gallery="fotos.' + n + '">Galería</button></div></div>';
+        return rowCard("Fotografía " + (n + 1), "fotos." + n, ph + R2(F(b + "fecha", "Fecha", { type: "date" }), F(b + "hora", "Hora", { type: "time" })) + F(b + "gps", "Coordenadas de la toma", { gps: 1 }) + F(b + "desc", "Pie de foto", { area: 1 }));
+      }).join("") + addBtn("fotos", "Agregar foto sin imagen");
+    return '<section class="card"><button type="button" class="quiet" data-back>← Todos los informes</button><h2>' + esc(i.g.predio || "Informe sin predio") + '</h2><div class="sub">' + esc(fechaFmt(i.g.fecha)) + " · Solicitud " + esc(i.g.solicitud || "sin número") + "</div></section>" +
+      '<div class="secs">' + sec(0, "Datos generales y solicitante", "", s0) + sec(1, "Puntos de referencia del predio", String(i.puntos.length), s1) +
+      sec(2, "1. Descripción de la solicitud", "", s2) + sec(3, "2. Características del sitio", "", s3) + sec(4, "Áreas de la solicitud (reserva, plantación, afectación)", String(nAreas(i)), s4) + sec(7, "Reseña fotográfica", String(i.fotos.length), s10) + "</div>" +
+      '<section class="card"><h2>Exportar</h2><p class="fine">El informe en PDF sale con el formato institucional (membrete, tablas, reseña fotográfica y firmas). El Excel trae una hoja por sección.</p>' +
+      '<button type="button" data-review>Revisar datos</button><div id="reviewOut" aria-live="polite"></div>' +
+      '<button type="button" class="primary" data-pdf>Descargar informe (PDF)</button><button type="button" class="primary" data-export>Descargar Excel (.xlsx)</button><button type="button" data-exportfotos>Descargar reseña fotográfica (.html)</button></section>';
+  }
+  function render() {
+    $("countR1").textContent = S.items.length + (S.items.length === 1 ? " informe" : " informes");
+    view.innerHTML = cur() ? renderForm() : renderList();
+    if (cur()) { LISTS.forEach(function (k) { cur()[k].forEach(function (a, n) { updateArbol(k, n); }); updateTotal(k); }); hydrateImgs(); refreshPred(); }
+  }
+  /* Croquis: dice si cada árbol está dentro del predio */
+  function refreshPred() {
+    var i = cur(); if (!i) return;
+    if (!i.pred) i.pred = { datum: A.predio ? A.predio.DAT_CANOA : "", txt: "", arch: "" };
+    var Pd = A.predio; if (!Pd) return;
+    LISTS.forEach(function (k) { i[k].forEach(function (a, n) { var el = $("pst" + k + n); if (el) el.innerHTML = Pd.msg(i, a); }); });
+    var s = $("predSum"); if (s) s.innerHTML = Pd.summary(i);
+    var f = $("predInfo"); if (f) f.innerHTML = Pd.info(i);
+    Pd.fillSel($("predChkV"), i);
+    var sv = $("predSvg"); if (sv) sv.innerHTML = Pd.svg(i);
+    refreshAreas();
+  }
+
+  /* ---------- revisión ---------- */
+  function review() {
+    var i = cur(), g = i.g, out = [];
+    [["fecha", "fecha de la inspección"], ["tecnico", "técnico inspector"], ["objetivo", "objetivo"], ["solicitud", "N° de solicitud"], ["fsol", "fecha de la solicitud"], ["predio", "nombre del predio"], ["superficie", "superficie"], ["juridica", "condición jurídica"], ["municipio", "municipio"], ["parroquia", "parroquia"], ["sector", "sector"]].forEach(function (x) {
+      if (!String(g[x[0]]).trim()) out.push("Datos generales: falta " + x[1]);
+    });
+    if (!i.sol.nombre.trim()) out.push("Solicitante: falta nombre"); if (!i.sol.ci.trim()) out.push("Solicitante: falta cédula o RIF");
+    if (!i.cs.datum.trim()) out.push("Puntos de referencia: falta el datum"); if (i.cs.sistema === "UTM" && !i.cs.huso.trim()) out.push("Puntos de referencia: falta el huso");
+    i.puntos.forEach(function (p, n) { if (!p.este || !p.norte) out.push("Punto " + (n + 1) + ": faltan coordenadas"); });
+    if (!i.desc.trim()) out.push("Falta la descripción general de la solicitud");
+    (function () {
+      var ppl = A.predio && A.predio.poly(i);
+      AREAS.forEach(function (ar) {
+        var pl = areaPoly(i, ar.k);
+        if (!pl) { out.push(ar.t + ": faltan los vértices"); return; }
+        if (ppl && pl.some(function (p) { return !inside(p, ppl); })) out.push(ar.t + ": tiene vértices fuera del predio");
+      });
+    })();
+    LISTS.forEach(function (k) {
+      i[k].forEach(function (a, n) {
+        var vf = A.veda ? A.veda.find(a.especie, a.cient) : null; if (vf && vf.nivel === "veda") out.push("AVISO, " + LNAME[k] + ", árbol N° " + (n + 1) + ": " + vf.n + " está en veda");
+        if (dmcRes(a).ok === false) out.push(LNAME[k] + ", árbol N° " + (n + 1) + ": el DAP no alcanza el diámetro mínimo de cortabilidad de la norma");
+        var m = []; if (!a.especie.trim()) m.push("especie"); if (arbolVol(a) == null) m.push("volumen"); if (!a.norte || !a.este) m.push("coordenadas"); if (!(num(a.altura) > 0)) m.push("altura comercial");
+        if (a.metodo !== M_SM && !(num(a.cap) > 0)) m.push("CAP / DAP");
+        if (m.length) out.push(LNAME[k] + ", árbol N° " + (n + 1) + ": falta " + m.join(", "));
+      });
+    });
+    var AF = allFotos(i);
+    if (!AF.length) out.push("Reseña fotográfica: no hay fotos");
+    AF.forEach(function (x, n) { if (!x.f.img) out.push("Fotografía " + (n + 1) + " (" + x.o + "): sin imagen"); else if (!x.f.gps) out.push("Fotografía " + (n + 1) + " (" + x.o + "): faltan coordenadas"); });
+    $("reviewOut").innerHTML = out.length ? '<div class="msg err"><b>' + out.length + (out.length === 1 ? " dato por completar" : " datos por completar") + '</b><ul class="review">' + out.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul></div>" : '<div class="notice">No falta ningún dato obligatorio.</div>';
+  }
+
+  /* ---------- exportación ---------- */
+  function slugOf(s) { return String(s || "informe").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40); }
+  function exportXlsx() {
+    var i = cur(), g = i.g;
+    if (typeof XLSX === "undefined") { toast("No cargó la librería de Excel."); return; }
+    var wb = XLSX.utils.book_new(), sis = i.cs.sistema, labE = sis === "UTM" ? "Este (m)" : "Longitud", labN = sis === "UTM" ? "Norte (m)" : "Latitud";
+    function kv(a) { return [["Campo", "Registro"]].concat(a); }
+    function sheet(name, aoa, w) { var ws = XLSX.utils.aoa_to_sheet(aoa); ws["!cols"] = w.map(function (x) { return { wch: x }; }); XLSX.utils.book_append_sheet(wb, ws, name); }
+    function q(x) { var z = num(x); return isFinite(z) ? z : ""; }
+
+    sheet("Datos generales", kv([["Fecha de la inspección", fechaFmt(g.fecha)], ["Técnico inspector", g.tecnico], ["Unidad del técnico", g.unidadTec], ["Tipo de trámite", g.tipo], ["Objetivo de la inspección", g.objetivo],
+      ["Solicitud N° (SIFORTRAT)", g.solicitud], ["Fecha de la solicitud", fechaFmt(g.fsol)], ["Trámite N°", g.tramite], ["Nombre del predio", g.predio], ["Superficie (ha)", g.superficie], ["Condición jurídica", g.juridica],
+      ["Estado", g.estado], ["Municipio", g.municipio], ["Parroquia", g.parroquia], ["Sector", g.sector]])
+      .concat([[], ["Datos del solicitante", ""], ["Nombre y apellido", i.sol.nombre], ["Cédula / RIF", i.sol.ci], ["Teléfono", i.sol.tel]])
+      .concat([[], ["Puntos de referencia del predio", ""], ["Sistema usado", i.cs.sistema], ["Datum", i.cs.datum], ["Huso", i.cs.huso], [], ["Vértice", labE, labN, "Observación"]])
+      .concat(i.puntos.map(function (p) { return [p.v, q(p.este), q(p.norte), p.obs]; })), [34, 60, 20, 40]);
+    sheet("1 Descripción", kv([["Descripción general de la solicitud", i.desc]]), [34, 110]);
+    var s = i.sitio;
+    sheet("2 Sitio", kv([["Ubicación y actividad económica", s.ubic], ["Documento de tenencia N°", s.tenDoc], ["Fecha del documento", fechaFmt(s.tenFecha)], ["Registro u ente que lo emite", s.tenReg], ["Observación sobre la tenencia", s.tenNota],
+      ["Superficie, según el documento", s.sup], ["Accesibilidad", s.acceso], ["Hidrografía", s.hidro], ["Uso actual de la tierra", s.uso], ["Bosque natural", s.bnat], ["Bosque plantado", s.bplant]]), [40, 110]);
+
+    var SN = { arboles: ["3 Árboles en riesgo", "3b Trozas riesgo"], aprovArb: ["4b Árboles aprovechamiento", "4c Trozas aprovechamiento"], salv: ["5 Salvamento", "5b Trozas salvamento"] };
+    function treeSheets(key) {
+      var list = i[key], hdr = ["N°", "Especie", "Nombre científico", "Método de cálculo", "CAP (cm)", "DAP (cm)", "Altura comercial (m)", "Volumen (m3)", labN, labE, "Observación"], rows = [hdr], tot = 0;
+      hdr.push("DMC (cm)", "Cumple DMC", "Condición legal");
+      list.forEach(function (a, n) {
+        var r = n + 2, cap = num(a.cap), h = num(a.altura), v = arbolVol(a);
+        if (v != null) tot += v;
+        var dap = cap > 0 ? { t: "n", v: Number((cap / 3.1416).toFixed(1)), f: "E" + r + "/3.1416" } : "";
+        var vol = v == null ? "" : (a.metodo === M_PIE && cap > 0 && h > 0 ? { t: "n", v: Number(v.toFixed(4)), f: "(E" + r + "/3.1416/100)^2*G" + r + "*0.605" } : Number(v.toFixed(4)));
+        var fila = [n + 1, a.especie, a.cient, a.metodo, cap > 0 ? cap : "", dap, h > 0 ? h : "", vol, q(a.norte), q(a.este), a.obs];
+      { var di = A.dmc ? A.dmc.info(a.especie, a.cient, a.grupo) : { dmc: null }, dd = dapOf(a); fila.push(di.dmc || "", di.dmc && dd > 0 ? { t: "s", v: dd >= di.dmc ? "Sí" : "No", f: 'IF(OR(F' + r + '="",L' + r + '=""),"",IF(F' + r + '>=L' + r + ',"Sí","No"))' } : ""); fila.push(A.veda ? A.veda.plain(A.veda.find(a.especie, a.cient)) : ""); }
+      rows.push(fila);
+      });
+      if (list.length) { rows.push([]); rows.push(["", "", "", "", "", "", "TOTAL (m3)", { t: "n", v: Number(tot.toFixed(4)), f: "SUM(H2:H" + (1 + list.length) + ")" }]); }
+      if (key === "arboles") rows = rows.concat([[], ["Especies no vedadas en riesgo", i.riesgo.noVedada], ["Observaciones generales", i.riesgo.obs]]);
+      if (key === "arboles" || list.length) sheet(SN[key][0], rows, [28, 18, 24, 26, 10, 10, 16, 14, 14, 14, 50]);
+      var tz = [];
+      list.forEach(function (a, n) { (a.trozas || []).forEach(function (t, m) { tz.push([n + 1, m + 1, t]); }); });
+      if (a_has(tz)) {
+        var arr = [["Fórmula de Smalian: V = (A1 + A2) / 2 × L, con A = π/4 × d² (d en metros). Diámetros en cm, longitud en m."], [], ["Árbol N°", "Troza N°", "Diámetro mayor (cm)", "Diámetro menor (cm)", "Longitud (m)", "A1 (m2)", "A2 (m2)", "Volumen (m3)"]], sum = 0;
+        tz.forEach(function (x, k) {
+          var r = k + 4, t = x[2], v = smalian(t), row = [x[0], x[1], q(t.d1), q(t.d2), q(t.L), "", "", ""];
+          if (v != null) {
+            sum += v;
+            row[5] = { t: "n", v: Number((Math.PI / 4 * Math.pow(num(t.d1) / 100, 2)).toFixed(4)), f: "PI()/4*(C" + r + "/100)^2" };
+            row[6] = { t: "n", v: Number((Math.PI / 4 * Math.pow(num(t.d2) / 100, 2)).toFixed(4)), f: "PI()/4*(D" + r + "/100)^2" };
+            row[7] = { t: "n", v: Number(v.toFixed(4)), f: "(F" + r + "+G" + r + ")/2*E" + r };
+          }
+          arr.push(row);
+        });
+        arr.push([]); arr.push(["", "", "", "", "", "", "Total (m3)", { t: "n", v: Number(sum.toFixed(4)), f: "SUM(H4:H" + (3 + tz.length) + ")" }]);
+        sheet(SN[key][1], arr, [10, 10, 18, 18, 14, 12, 12, 14]);
+      }
+    }
+    function a_has(x) { return x.length > 0; }
+    (function () {
+      var rowsA = [["Área", "Vértice", "Norte (m)", "Este (m)", "Datum", "Superficie (ha)"]], any = false;
+      AREAS.forEach(function (ar) {
+        var a = i.areas[ar.k], v = A.predio.parseTxt(a.txt), pl = areaPoly(i, ar.k); if (!v.length) return; any = true;
+        var dat = (!a.datum || a.datum === SAME) ? (i.pred && i.pred.datum) : a.datum;
+        v.forEach(function (x, n) { rowsA.push([n === 0 ? ar.t : "", "V" + (n + 1), x[0], x[1], n === 0 ? dat : "", n === 0 && pl ? Number(polyHa(pl).toFixed(2)) : ""]); });
+        rowsA.push([]);
+      });
+      if (any) sheet("Áreas", rowsA, [24, 10, 14, 14, 34, 16]);
+    })();
+    sheet("Reseña fotográfica", [["Fotografía N°", "Origen", "Fecha", "Hora", "Coordenadas de la toma", "Pie de foto", "Foto adjunta"]].concat(allFotos(i).map(function (x, n) { var f = x.f; return [n + 1, x.o, fechaFmt(f.fecha), f.hora, f.gps, f.desc, f.img ? "Sí" : "No"]; })), [14, 34, 12, 8, 30, 60, 12]);
+
+    var out = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+    if (A.deliver) A.deliver("regional1_" + slugOf(g.predio) + "_" + (g.fecha || today()) + ".xlsx", out, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  }
+
+  /* ---------- informe en PDF (formato institucional) ---------- */
+  function exportPdf() {
+    var i = cur(), g = i.g, X = A.pdf;
+    if (!X) { toast("El generador de PDF no está disponible."); return; }
+    var e = X.esc, V = X.val, nf = X.nf, ids = [], got = {}, pend = 0;
+    toast("Preparando el PDF…");
+    function dmcShort(a) {
+      if (!A.dmc) return ""; var inf = A.dmc.info(a.especie, a.cient, a.grupo), dap = dapOf(a);
+      if (inf.dmc == null) return "";
+      return "DMC " + inf.dmc + " cm" + (dap > 0 ? (dap >= inf.dmc ? ": cumple." : ": **NO cumple.**") : ".");
+    }
+    function vedaShort(a) {
+      var f = A.veda ? A.veda.find(a.especie, a.cient) : null; if (!f) return "";
+      return f.nivel === "veda" ? "**EN VEDA.**" : f.nivel === "prot" ? "**Protección especial.**" : "**Verificar especie.**";
+    }
+    function build() {
+      var P;
+      try { P = new X.Doc(); } catch (er) { toast(er.message); return; }
+      var sec = 0;
+      function H(t) { sec++; P.h(sec + ". " + t); }
+      function paras(t) { String(t || "").split(/\n+/).forEach(function (x) { if (x.trim()) P.p(e(x.trim())); }); }
+      function lead(l, t) { if (String(t || "").trim()) P.p("**" + l + "** " + e(String(t).trim())); }
+      var sis = i.cs.sistema === "UTM" ? "UTM" : "geográficas", predio = String(g.predio || "").trim();
+      P.title("INFORME DE INSPECCIÓN TÉCNICA", "Unidad Técnica Ecosocialista (UTEC) Apure – " + (g.unidadTec || "Unidad de Patrimonio Forestal"), (predio || "Predio") + (g.tramite || g.solicitud ? " – Trámite N.º " + (g.tramite || g.solicitud) : ""));
+      P.h("Datos generales"); sec = 0;
+      var tram = g.solicitud && g.tramite && g.solicitud !== g.tramite ? "Solicitud N.º " + e(g.solicitud) + ", registrada en SIFORTRAT (Sistema Forestal de Trámites Autorizatorios). Trámite N.º " + e(g.tramite) + "." : "N.º " + e(g.tramite || g.solicitud) + ", registrado en SIFORTRAT (Sistema Forestal de Trámites Autorizatorios)";
+      var ubic = [g.estado ? "Estado " + g.estado : "", g.municipio ? "municipio " + g.municipio : "", g.parroquia ? "parroquia " + g.parroquia : "", g.sector ? "sector " + g.sector : ""].filter(Boolean).join(", ");
+      var sol = i.sol.nombre ? e(i.sol.nombre) + (i.sol.ci ? ", C.I. " + e(i.sol.ci) : "") + " (teléfono: " + (i.sol.tel ? e(i.sol.tel) : X.hl("por completar")) + ")" : "";
+      var rows = [["Técnico inspector", g.tecnico ? e(g.tecnico) + (g.unidadTec ? " – " + e(g.unidadTec) : "") : ""],
+        ["Fecha de la solicitud", X.fmtDate(g.fsol)], ["Fecha de la inspección", X.fmtDate(g.fecha)],
+        ["Trámite", (g.tramite || g.solicitud) ? tram : ""], ["Solicitante", sol]];
+      if (g.tipo) rows.push(["Tipo de trámite", e(g.tipo)]);
+      rows.push(["Predio", predio ? e(predio) + (g.superficie ? ", " + e(g.superficie) + " ha" : "") : ""], ["Condición jurídica", e(g.juridica || "")], ["Ubicación", e(ubic)], ["Objetivo", e(g.objetivo || "")]);
+      P.kv(rows);
+      var pts = i.puntos.filter(function (p) { return p.v || p.este || p.norte; });
+      var datum = [i.cs.datum, i.cs.huso ? "huso " + i.cs.huso : ""].filter(Boolean).join(", ");
+      P.p("**Puntos de referencia del predio** (coordenadas " + sis + "; datum y huso: " + (datum ? e(datum) : X.hl("por indicar")) + ")", { just: false, after: 4 });
+      P.table(["Vértice", i.cs.sistema === "UTM" ? "Este" : "Longitud", i.cs.sistema === "UTM" ? "Norte" : "Latitud"], pts.length ? pts.map(function (p) { return [e(p.v), e(p.este), e(p.norte)]; }) : [[X.hl("por completar"), "", ""]], [1, 1.6, 1.6], ["l", "l", "l"], { fs: 9 });
+      H("Descripción general de la solicitud"); if (String(i.desc || "").trim()) paras(i.desc); else P.p(X.hl("por completar"));
+      H("Características del sitio o predio");
+      var s = i.sitio, ten = [s.tenDoc ? "Documento N.º " + s.tenDoc : "", s.tenFecha ? "de fecha " + X.fmtDate(s.tenFecha) : "", s.tenReg ? "emitido por " + s.tenReg : ""].filter(Boolean).join(", ");
+      var any = false;
+      [["Ubicación y actividad económica.", s.ubic], ["Tenencia de la tierra.", [ten, s.tenNota].filter(Boolean).join(". ")], ["Superficie.", s.sup], ["Accesibilidad.", s.acceso], ["Hidrografía.", s.hidro], ["Uso actual de la tierra.", s.uso],
+        ["Bosque natural.", s.bnat], ["Bosque plantado.", s.bplant]].forEach(function (x) { if (String(x[1] || "").trim()) { any = true; lead(x[0], x[1]); } });
+      if (!any) P.p(X.hl("por completar"));
+      (function () {
+        var ppl = A.predio && A.predio.poly(i), rowsA = [], det = [];
+        AREAS.forEach(function (ar) {
+          var pl = areaPoly(i, ar.k); if (!pl) return;
+          var out = ppl ? pl.filter(function (p) { return !inside(p, ppl); }).length : null;
+          rowsA.push([e(ar.t), String(pl.length), nf(polyHa(pl), 2), out == null ? "" : out === 0 ? "Dentro del predio" : "**" + out + " vértice(s) fuera del predio**"]); det.push(ar);
+        });
+        if (!rowsA.length) return;
+        H("Áreas de la solicitud");
+        P.p("Según el informe de impacto ambiental presentado por el solicitante, el predio comprende las siguientes áreas:", { just: false, after: 4 });
+        P.table(["Área", "Vértices", "Superficie (ha)", "Ubicación"], rowsA, [120, 50, 80, 160], ["l", "r", "r", "l"]);
+        det.forEach(function (ar) {
+          var vs = A.predio.parseTxt(i.areas[ar.k].txt); P.need(80);
+          P.p("**" + e(ar.t) + ".** Coordenadas de los vértices:", { just: false, after: 4 });
+          P.table(["Vértice", "Norte", "Este"], vs.map(function (x, n) { return ["V" + (n + 1), String(Math.round(x[0])), String(Math.round(x[1]))]; }), [80, 120, 120], ["l", "r", "r"]);
+        });
+      })();
+      var legal = {};
+      [["arboles", "Árboles en riesgo"], ["aprovArb", "Árboles de aprovechamiento"], ["salv", "Árboles de salvamento"]].forEach(function (L) {
+        var list = i[L[0]]; if (!list.length) return;
+        H(L[1]);
+        var tot = 0, notes = [];
+        P.table(["N.º", "Especie", "Norte", "Este", "DAP (cm)", "Alt. (m)", "Vol. (m³)", "Observación"], list.map(function (a, n) {
+          var v = arbolVol(a), dap = dapOf(a), h = num(a.altura), vf = A.veda ? A.veda.find(a.especie, a.cient) : null;
+          if (v != null) tot += v;
+          if (vf) { legal[vf.norma] = 1; notes.push("Árbol N.º " + (n + 1) + " (" + e(a.especie || vf.n) + "): " + e(A.veda.plain(vf))); }
+          return [String(n + 1), e(a.especie || "") + (a.cient ? "\n//" + e(a.cient) + "//" : ""), e(a.norte), e(a.este), dap > 0 ? nf(dap, 2) : "", h > 0 ? nf(h, 2) : "", v == null ? "" : nf(v, 3),
+            [vedaShort(a), e(a.obs || ""), dmcShort(a)].filter(Boolean).join(" ")];
+        }), [20, 78, 44, 44, 32, 32, 36, 130], ["c", "l", "l", "l", "r", "r", "r", "l"]);
+        P.p("Volumen total estimado: **" + nf(tot, 3) + " m³.**", { just: false });
+        if (L[0] === "arboles" && String(i.riesgo.noVedada || "").trim()) lead("Especies no vedadas en riesgo.", i.riesgo.noVedada);
+        if (notes.length) { P.p("**Aviso legal.**", { after: 2 }); P.list(notes); }
+      });
+      if (String(i.riesgo.obs || "").trim()) { H("Observaciones generales"); paras(i.riesgo.obs); }
+      var pc = A.predio && A.predio.count(i), pn = pc ? pc.in + pc.near + pc.out + pc.none : 0;
+      if (pc && pn > 0) {
+        P.need(90);
+        P.p("**Verificación de la ubicación con el croquis del predio.** De " + pn + (pn === 1 ? " árbol registrado, " : " árboles registrados, ") + pc.in + (pc.in === 1 ? " se ubica" : " se ubican") + " dentro del predio" + (pc.near ? ", " + pc.near + " cerca del lindero (a menos de " + pc.tol + " m)" : "") + ", " + pc.out + " fuera" + (pc.none ? " y " + pc.none + " sin coordenadas" : "") + "." + (i.pred && i.pred.datum === A.predio.DAT_CANOA ? " Las coordenadas del croquis (datum La Canoa) se convirtieron a WGS84 para compararlas con las del GPS; la conversión tiene una precisión aproximada de 15 m." : ""), { just: true });
+        if (pc.fuera.length) { P.p("**Árboles fuera del predio:**", { after: 2 }); P.list(pc.fuera.map(e)); }
+        if (pc.cerca.length) { P.p("**Árboles cerca del lindero (revisar en sitio):**", { after: 2 }); P.list(pc.cerca.map(e)); }
+      }
+      var cnt = [["arboles", "Árboles en riesgo"], ["aprovArb", "Árboles de aprovechamiento"], ["salv", "Árboles de salvamento"]].map(function (L) { return [L[1], i[L[0]].length]; }).filter(function (x) { return x[1] > 0; });
+      var nTot = 0; cnt.forEach(function (x) { nTot += x[1]; });
+      if (nTot > 0) {
+        P.need(250); H("Aviso legal: siembra compensatoria");
+        P.p("De conformidad con el **artículo 5 del Reglamento Parcial de la Ley Forestal de Suelos y Aguas sobre Repoblación** (Decreto N.º 1.659, Gaceta Oficial N.º 34.808 del 27 de septiembre de 1991), los beneficiarios de permisos o autorizaciones para la explotación y tala de productos forestales primarios deberán plantar **ocho (8) plantas por cada árbol explotado o talado**.");
+        var rowsC = cnt.map(function (x) { return [x[0], String(x[1]), String(x[1] * 8)]; }); rowsC.push(["**Total**", "**" + nTot + "**", "**" + (nTot * 8) + "**"]);
+        P.table(["Lista", "Árboles", "Plantas a sembrar (× 8)"], rowsC, [200, 80, 120], ["l", "r", "r"]);
+        P.p("**Total a plantar: " + (nTot * 8) + " plantas** (" + nTot + (nTot === 1 ? " árbol" : " árboles") + " × 8).");
+        P.list(["La repoblación debe hacerse con especies autóctonas, salvo autorización del ente forestal para especies exóticas compatibles (art. 4).", "En propiedad privada, se realiza en el mismo fundo, salvo autorización para hacerla en el Bosque Estatal (art. 3).", "El beneficiario debe mantener lo plantado durante los tres (3) años siguientes al establecimiento (art. 9)."]);
+      }
+      var c = i.concl || {};
+      if (String(c.normativa || "").trim() || String(c.conclusion || "").trim() || String(c.base || "").trim()) {
+        H("Conclusiones técnicas");
+        if (String(c.normativa || "").trim()) { P.p("**Base legal.** La revisión del trámite se realizó conforme a:", { after: 2 }); P.list(String(c.normativa).split(/\n+/).filter(Boolean).map(e)); }
+        if (String(c.conclusion || "").trim()) lead("Conclusión.", (c.base ? c.base + ". " : "") + c.conclusion);
+      }
+      sec++; P.h(sec + ". Firmas");
+      P.sign([(g.tecnico || (i.firmas && i.firmas.tecnico)) ? e(g.tecnico || i.firmas.tecnico) + (g.unidadTec ? " – " + e(g.unidadTec) : "") : X.hl("por completar"), e((i.firmas && i.firmas.director) || "Director") + " – Director, UTEC Apure"]);
+      P.save("informe-regional1_" + slugOf(g.predio) + "_" + (g.fecha || today()) + ".pdf");
+    }
+    if (!pend) { build(); return; }
+    ids.forEach(function (id) { getImg(id, function (u) { got[id] = u; if (--pend === 0) build(); }); });
+  }
+
+  function exportFotos() {
+    var i = cur(), rows = allFotos(i).map(function (x) { return x.f; }), g = i.g;
+    if (!rows.length) { toast("No hay fotos que exportar"); return; }
+    var ids = rows.map(function (r) { return r.img; }).filter(Boolean), got = {}, pend = ids.length;
+    function build() {
+      var h = '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reseña fotográfica</title>' +
+        '<style>body{font-family:Arial,sans-serif;margin:16px;color:#111}h1{font-size:20px;margin:0 0 6px}.meta{font-size:13px;margin:0 0 14px;line-height:1.5}.f{border:1px solid #888;padding:8px;margin:0 0 14px;page-break-inside:avoid}.f img{max-width:100%;max-height:440px;display:block;margin:0 auto 8px}.np{border:1px dashed #888;padding:24px;text-align:center;color:#666;margin-bottom:8px}p{margin:0;font-size:13px}</style></head><body>' +
+        '<h1>Reseña fotográfica</h1><div class="meta"><b>Predio:</b> ' + esc(g.predio) + '<br><b>Solicitud N°:</b> ' + esc(g.solicitud) + '<br><b>Fecha de inspección:</b> ' + esc(fechaFmt(g.fecha)) + '</div>';
+      rows.forEach(function (r, n) {
+        h += '<div class="f">' + (r.img && got[r.img] ? '<img src="' + got[r.img] + '" alt="Fotografía ' + (n + 1) + '">' : '<div class="np">Sin imagen</div>') +
+          "<p><b>Fotografía " + (n + 1) + ".</b> " + esc(r.desc) + " " + esc(fechaFmt(r.fecha)) + (r.hora ? " " + esc(r.hora) : "") + (r.gps ? ". Coordenadas: " + esc(r.gps) : "") + "</p></div>";
+      });
+      h += "</body></html>";
+      if (A.deliver) A.deliver("regional1-resena_" + slugOf(g.predio) + "_" + (g.fecha || today()) + ".html", h, "text/html");
+    }
+    if (!pend) { build(); return; }
+    ids.forEach(function (id) { getImg(id, function (u) { got[id] = u; if (--pend === 0) build(); }); });
+  }
+
+  /* ---------- eventos ---------- */
+  function onInput(e) {
+    var el = e.target, p = el.getAttribute && el.getAttribute("data-p");
+    if (!p || !cur()) return;
+    setP(cur(), p, el.value); persist();
+    if (/\.(norte|este)$/.test(p) || /^pred\./.test(p) || /^areas\./.test(p) || p === "cs.huso") refreshPred();
+    if (p === "cs.sistema" || /\.metodo$/.test(p)) { render(); return; }
+    var m = /^(arboles|aprovArb|salv)\.(\d+)\./.exec(p);
+    if (m) {
+      var key = m[1], a = cur()[key][+m[2]];
+      if (/\.especie$/.test(p)) {
+        var sc = A.sciFor ? A.sciFor(el.value) : "";
+        if (!a.cient || a.cient === a.auto) { a.cient = sc; a.auto = sc; var ce = $(fid(key + "." + m[2] + ".cient")); if (ce) ce.value = sc; }
+      }
+      updateArbol(key, +m[2]); updateTotal(key);
+    }
+  }
+  view.addEventListener("input", onInput);
+  view.addEventListener("change", onInput);
+  view.addEventListener("toggle", function (e) { var d = e.target; if (d && d.matches && d.matches("details.sec")) open[d.getAttribute("data-sec")] = d.open; }, true);
+
+  function twoTap(b, fn) {
+    if (b.getAttribute("data-c")) { fn(); return; }
+    var old = b.textContent; b.setAttribute("data-c", "1"); b.textContent = "Toca otra vez";
+    setTimeout(function () { if (b.isConnected) { b.removeAttribute("data-c"); b.textContent = old; } }, 3500);
+  }
+  view.addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    var a;
+    if (b.hasAttribute("data-new")) { var n = blank(); S.items.push(n); S.cur = n.id; open = { 0: true }; persist(true); render(); window.scrollTo(0, 0); return; }
+    if ((a = b.getAttribute("data-open"))) { S.cur = a; open = { 0: true }; render(); window.scrollTo(0, 0); return; }
+    if (b.hasAttribute("data-back")) { S.cur = null; save(); render(); window.scrollTo(0, 0); return; }
+    if ((a = b.getAttribute("data-delinf"))) { twoTap(b, function () { S.items = S.items.filter(function (x) { return x.id !== a; }); persist(true); render(); toast("Informe eliminado"); }); return; }
+    if ((a = b.getAttribute("data-add"))) {
+      var nr = ADD[addKey(a)](); autoRow(addKey(a), nr); getP(cur(), a).push(nr); persist(true); render();
+      var dels = view.querySelectorAll('button[data-del^="' + a + '."]');
+      if (dels.length) dels[dels.length - 1].closest(".rowc").scrollIntoView({ block: "center" });
+      return;
+    }
+    if ((a = b.getAttribute("data-del"))) {
+      twoTap(b, function () { var ks = a.split("."), idx = +ks.pop(), arr = getP(cur(), ks.join(".")); if (arr[idx] && arr[idx].img) delImg(arr[idx].img); if (arr[idx] && arr[idx].fotos) arr[idx].fotos.forEach(function (x) { if (x.img) delImg(x.img); }); arr.splice(idx, 1); persist(true); render(); });
+      return;
+    }
+    if (b.hasAttribute("data-croqadd")) {
+      if (!A.predio) return; var p0 = cur().pred = cur().pred || {}, have = A.predio.parseTxt(p0.txt).length;
+      if (have && p0.datum !== A.predio.DAT_WGS) { toast("Los vértices cargados están en otro datum. Para levantar con GPS, elige el datum REGVEN / WGS84 o borra los vértices."); return; }
+      var lab0 = b.textContent; b.disabled = true;
+      A.predio.avgFix(10, function (left, n) { b.textContent = "Promediando… " + left + " s (" + n + " lecturas)"; }, function (co) {
+        b.disabled = false; b.textContent = lab0;
+        var u = A.toUTM(co.latitude, co.longitude), pp = cur().pred;
+        pp.txt = (pp.txt && String(pp.txt).trim() ? String(pp.txt).replace(/\s+$/, "") + "\n" : "") + u.N + " " + u.E; pp.acc = pp.acc || []; pp.acc.push(Math.round(co.accuracy)); pp.datum = A.predio.DAT_WGS;
+        if (!String(cur().cs.huso || "").trim()) cur().cs.huso = String(u.zone);
+        persist(true); var ta = $(fid("pred.txt")); if (ta) ta.value = pp.txt; var dd = $(fid("pred.datum")); if (dd) dd.value = pp.datum;
+        refreshPred(); toast("Vértice " + (have + 1) + " tomado · precisión ± " + Math.round(co.accuracy) + " m (" + co.n + " lecturas)");
+      }, function (m) { b.disabled = false; b.textContent = lab0; toast(m); });
+      return;
+    }
+    if (b.hasAttribute("data-croqdel")) {
+      if (!A.predio || !cur().pred) return; A.predio.dropLast(cur()); persist(true); var ta2 = $(fid("pred.txt")); if (ta2) ta2.value = cur().pred.txt; refreshPred(); return;
+    }
+    if (b.hasAttribute("data-croqpdf")) {
+      if (!A.predio) return; var er = A.predio.croquisPdf(cur(), { name: cur().g.predio, fecha: cur().g.fecha, tecnico: cur().g.tecnico }); if (er) toast(er); return;
+    }
+    if (b.hasAttribute("data-croqchk")) {
+      var sel = $("predChkV"); if (!A.predio || !sel || !sel.options.length) { toast("Primero carga o escribe los vértices del croquis."); return; }
+      b.disabled = true;
+      getPos(function (co) {
+        b.disabled = false;
+        var r = A.predio.check(cur(), +sel.value, co.latitude, co.longitude, co.accuracy);
+        var out = $("predChk"); if (out) out.innerHTML = r.html;
+        if (r.datum) { setField("pred.datum", r.datum); toast("Datum del croquis: " + r.datum.split(" (")[0]); }
+        refreshPred();
+        if (out) out.innerHTML = r.html;
+      }, function () { b.disabled = false; });
+      return;
+    }
+    if (b.hasAttribute("data-croq")) {
+      if (!A.predio) { toast("El lector de croquis no está disponible."); return; }
+      b.disabled = true;
+      A.predio.load(function (r) {
+        b.disabled = false; if (r.err) { toast(r.err); return; }
+        var p = cur().pred = cur().pred || {}; p.txt = r.txt; p.arch = r.name || ""; if (r.canoa) p.datum = A.predio.DAT_CANOA; else if (r.regven) p.datum = A.predio.DAT_WGS; else p.datum = A.predio.DAT_UNK;
+        if (r.huso && !String(cur().cs.huso || "").trim()) cur().cs.huso = r.huso;
+        persist(true); render(); toast(r.n + " vértices leídos. Revisa el cuadro" + (p.datum === A.predio.DAT_UNK ? " y confirma el datum." : "."));
+      });
+      return;
+    }
+    if ((a = b.getAttribute("data-gps"))) { b.disabled = true; getPos(function (co) { setField(a, pair(co).txt); }, function () { b.disabled = false; }); return; }
+    if ((a = b.getAttribute("data-gpspt"))) {
+      b.disabled = true;
+      getPos(function (co) {
+        var pr = pair(co); setField(a + ".norte", pr.n); setField(a + ".este", pr.e);
+        if (pr.zone && !cur().cs.huso) setField("cs.huso", pr.zone);
+        toast("Punto tomado, precisión ±" + Math.round(co.accuracy) + " m");
+      }, function () { b.disabled = false; });
+      return;
+    }
+    if ((a = b.getAttribute("data-treefoto"))) {
+      var ta = getP(cur(), a); if (!ta.fotos) ta.fotos = []; if (ta.fotos.length >= 2) { toast("Máximo 2 fotos por árbol"); return; }
+      var tf = ADD.fotos(); autoRow("fotos", tf); tf.desc = "Árbol N° " + (+a.split(".")[1] + 1) + (ta.especie ? ", " + ta.especie : ""); ta.fotos.push(tf); persist(true); render();
+      photoPath = a + ".fotos." + (ta.fotos.length - 1); camIn.click(); return;
+    }
+    if ((a = b.getAttribute("data-photo"))) { photoPath = a; camIn.click(); return; }
+    if ((a = b.getAttribute("data-gallery"))) { photoPath = a; galIn.click(); return; }
+    if (b.hasAttribute("data-newphoto")) { var nf = ADD.fotos(); autoRow("fotos", nf); cur().fotos.push(nf); persist(true); render(); photoPath = "fotos." + (cur().fotos.length - 1); camIn.click(); return; }
+    if (b.hasAttribute("data-exportfotos")) { exportFotos(); return; }
+    if (b.hasAttribute("data-eia")) { loadEia(); return; }
+    if ((a = b.getAttribute("data-areapdf"))) { loadAreaPdf(a); return; }
+    if (b.hasAttribute("data-where")) { refreshAreas(); return; }
+    if (b.hasAttribute("data-review")) { review(); return; }
+    if (b.hasAttribute("data-pdf")) { exportPdf(); return; }
+    if (b.hasAttribute("data-export")) { exportXlsx(); return; }
+  });
+
+  view.addEventListener("click", function (e) { var l = e.target.closest && e.target.closest("label[for]"); if (!l) return; var t = view.querySelector('[id="' + l.getAttribute("for") + '"]'); if (t && !l.contains(t)) { e.preventDefault(); t.focus(); } });
+  if (A.gps && A.gps.subs) A.gps.subs.push(onGps);
   render();
 })();
 </script>
