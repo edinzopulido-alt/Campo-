@@ -3824,7 +3824,9 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
       }).join("") + '</ul><button type="button" data-new>+ Nuevo informe</button></section>';
   }
   /* ---------- Áreas de la solicitud: reserva, plantación y afectación ---------- */
-  var eiaNote = "", lastPaint = 0, amemo = {};
+  var eiaNote = "", lastPaint = 0, amemo = {}, showMe = false;
+  try { showMe = localStorage.getItem("regional1-showme") === "1"; } catch (er) {}
+  function meLabel() { return "Mostrar mi posición en el croquis: " + (showMe ? "ACTIVADO" : "DESACTIVADO"); }
   function areaPoly(i, k) {
     var Pd = A.predio, a = i && i.areas && i.areas[k]; if (!Pd || !a || !String(a.txt || "").trim() || !A.toUTM) return null;
     var zone = parseInt(i.cs && i.cs.huso, 10) || 19, dat = (!a.datum || a.datum === SAME) ? (i.pred && i.pred.datum) : a.datum;
@@ -3918,7 +3920,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
   function refreshAreas() {
     var i = cur(); if (!i) return;
     AREAS.forEach(function (ar) { var el = $("areaInfo_" + ar.k); if (el) el.innerHTML = areaInfo(i, ar); });
-    var s = svgAll(i, fixOf()), a1 = $("areasSvg"), a2 = $("predSvg");
+    var s = svgAll(i, showMe ? fixOf() : null), a1 = $("areasSvg"), a2 = $("predSvg");
     if (a1) a1.innerHTML = s; if (a2) a2.innerHTML = s;
     paintWhere();
   }
@@ -3978,7 +3980,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
       h += sub(ar.t) + F("areas." + ar.k + ".datum", "Datum de las coordenadas", { opts: dats }) + F("areas." + ar.k + ".txt", "Vértices (Norte Este, uno por línea)", { area: 1, rows: 120 }) +
         '<button type="button" class="quiet" data-areapdf="' + ar.k + '">Cargar solo esta área (PDF)</button>' + (a.arch ? '<p class="fine">Archivo: ' + esc(a.arch) + "</p>" : "") + '<div class="calc" id="areaInfo_' + ar.k + '"></div>';
     });
-    return h + sub("¿Dónde estoy?") + '<p class="hint">Con el GPS activo te dice si estás dentro del predio o de cada área, o a qué distancia estás.</p><div class="calc" id="whereBox"></div><button type="button" data-where="1">Actualizar mi ubicación</button><div id="areasSvg"></div>';
+    return h + sub("¿Dónde estoy?") + '<p class="hint">Con el GPS activo te dice si estás dentro del predio o de cada área, o a qué distancia estás.</p><div class="calc" id="whereBox"></div><button type="button" id="meBtn" data-meton="1" aria-pressed="' + (showMe ? "true" : "false") + '">' + meLabel() + '</button><p class="fine">Desactivado, el croquis muestra solo el predio y las áreas (útil si estás lejos). El aviso de distancia de arriba sigue funcionando.</p><button type="button" data-where="1">Actualizar mi ubicación</button><div id="areasSvg"></div>';
   }
 
   function renderForm() {
@@ -4381,6 +4383,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
     if (b.hasAttribute("data-exportfotos")) { exportFotos(); return; }
     if (b.hasAttribute("data-eia")) { loadEia(); return; }
     if ((a = b.getAttribute("data-areapdf"))) { loadAreaPdf(a); return; }
+    if (b.hasAttribute("data-meton")) { showMe = !showMe; try { localStorage.setItem("regional1-showme", showMe ? "1" : "0"); } catch (er) {} b.textContent = meLabel(); b.setAttribute("aria-pressed", showMe ? "true" : "false"); refreshAreas(); return; }
     if (b.hasAttribute("data-where")) { refreshAreas(); return; }
     if (b.hasAttribute("data-review")) { review(); return; }
     if (b.hasAttribute("data-pdf")) { exportPdf(); return; }
