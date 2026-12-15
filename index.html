@@ -498,6 +498,7 @@ break;case"<bookViews":;case"<bookViews>":;case"</bookViews>":break;case"<workbo
   <div class="view" id="viewR1" hidden></div>
   <div class="view" id="viewAS" hidden></div>
   <div class="view" id="viewExp" hidden></div>
+  <p class="fine" id="appVer" style="text-align:center;margin:20px 0 10px;opacity:.65">Versión del 15/12/2026 · informe con fotos y trozas</p>
 </div>
 <div class="toast" id="toast" role="status" hidden></div>
 
@@ -2382,6 +2383,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
       P.save("informe-inspeccion-mp_" + slug + "_" + (g.fecha || today()) + ".pdf");
     }
     (i.f || []).forEach(function (r) { var d = r.img; if (d && ids.indexOf(d) < 0) ids.push(d); }); pend = ids.length;
+    var nF = (i.f || []).length; toast(nF ? "Preparando el PDF con " + nF + (nF === 1 ? " foto…" : " fotos…") : "Preparando el PDF (no hay fotos cargadas)…");
     if (!pend) { build(); return; }
     ids.forEach(function (id) { getImg(id, function (u) { smallImg(u, function (v) { got[id] = v; if (--pend === 0) build(); }); }); });
   }
@@ -3042,7 +3044,7 @@ drawCroquis(P, i, name, null);
     "arboles": function () { return { grupo: "", especie: "", cient: "", auto: "", metodo: M_PIE, cap: "", altura: "", vol: "", norte: "", este: "", obs: "", trozas: [], fotos: [], gAuto: false }; },
     "arboles.trozas": function () { return { d1: "", d2: "", L: "" }; },
     "aprovArb": function () { return ADD.arboles(); }, "aprovArb.trozas": function () { return ADD["arboles.trozas"](); },
-    "salv": function () { return ADD.arboles(); }, "salv.trozas": function () { return ADD["arboles.trozas"](); },
+    "salv": function () { var t = ADD.arboles(); t.metodo = M_SM; t.trozas = [ADD["arboles.trozas"]()]; return t; }, "salv.trozas": function () { return ADD["arboles.trozas"](); },
     "prod.filas": function () { return { especie: "", cant: "", unidad: "", troquel: "" }; },
     "fotos": function () { return { hora: "", fecha: today(), gps: "", desc: "", img: "" }; }
   };
@@ -3223,7 +3225,7 @@ drawCroquis(P, i, name, null);
       F(b + "metodo", "Método de cálculo del volumen", { opts: [M_PIE, M_SM, M_MAN] });
     if (a.metodo === M_PIE) inner += R2(F(b + "cap", "CAP (cm)", { mode: "decimal" }), F(b + "altura", "Altura comercial (m)", { mode: "decimal" }));
     else if (a.metodo === M_SM) {
-      inner += '<p class="hint">V = (A₁ + A₂) / 2 × L por troza; el volumen del árbol es la suma. Diámetros en cm, longitud en m.</p>' +
+      inner += '<p class="hint">V = (A₁ + A₂) / 2 × L por ' + "troza" + '; el volumen del árbol es la suma. Diámetros en cm, longitud en m.</p>' +
         (a.trozas || []).map(function (t, m) {
           var c = b + "trozas." + m + ".";
           return rowCard("Troza " + (m + 1), b + "trozas." + m, R2(F(c + "d1", "Diámetro mayor (cm)", { mode: "decimal" }), F(c + "d2", "Diámetro menor (cm)", { mode: "decimal" })) +
@@ -3328,7 +3330,7 @@ drawCroquis(P, i, name, null);
     var s4 = arbolBlock("arboles", "Una fila por árbol. Elige cómo calcular el volumen: en pie con tu fórmula, por trozas con Smalian, o manual.") +
       F("riesgo.noVedada", "Especies no vedadas en riesgo", { area: 1 }) + F("riesgo.obs", "Observaciones generales", { area: 1 });
     var s5 = arbolBlock("aprovArb", "Árboles de aprovechamiento. Mismo procedimiento: volumen en pie, Smalian o manual, con coordenadas.");
-    var s6 = arbolBlock("salv", "Árboles de salvamento. Mismo procedimiento: volumen en pie, Smalian o manual, con coordenadas.");
+    var s6 = arbolBlock("salv", "Árboles de salvamento. Si el árbol ya está rolado, deja el método «Smalian (trozas)» y mide cada troza: diámetro mayor, diámetro menor y longitud. Si está en pie, cambia el método a «Árbol en pie».");
     var s10 = '<p class="hint">Cada foto lleva fecha, hora y coordenadas. El pie de foto es la descripción.</p><button type="button" class="primary" data-newphoto>Tomar foto nueva</button>' +
       i.fotos.map(function (f, n) {
         var b = "fotos." + n + ".";
@@ -3571,6 +3573,16 @@ drawCroquis(P, i, name, null);
             [vedaShort(a), e(a.obs || ""), dmcShort(a)].filter(Boolean).join(" ")];
         }), [20, 78, 44, 44, 32, 32, 36, 130], ["c", "l", "l", "l", "r", "r", "r", "l"]);
         P.p("Volumen total estimado: **" + nf(tot, 3) + " m³.**", { just: false });
+        (function () {
+          var tz = [], rl = L[0] === "salv";
+          list.forEach(function (a, n) {
+            if (a.metodo !== M_SM) return;
+            (a.trozas || []).forEach(function (t, m) { var vt = smalian(t); tz.push([String(n + 1), String(m + 1), num(t.d1) > 0 ? nf(num(t.d1), 1) : "", num(t.d2) > 0 ? nf(num(t.d2), 1) : "", num(t.L) > 0 ? nf(num(t.L), 2) : "", vt == null ? "" : nf(vt, 3)]); });
+          });
+          if (!tz.length) return;
+                    P.p("**Cubicación por el método de Smalian (trozas).** V = (A₁ + A₂) / 2 × L por troza; el volumen del árbol es la suma de sus trozas.", { just: false, after: 4 });
+          P.table(["Árbol N.º", "Troza", "Diám. mayor (cm)", "Diám. menor (cm)", "Long. (m)", "Vol. (m³)"], tz, [50, 50, 90, 90, 70, 70], ["c", "c", "r", "r", "r", "r"]);
+        })();
         if (L[0] === "arboles" && String(i.riesgo.noVedada || "").trim()) lead("Especies no vedadas en riesgo.", i.riesgo.noVedada);
         if (notes.length) { P.p("**Aviso legal.**", { after: 2 }); P.list(notes); }
       });
@@ -3600,7 +3612,7 @@ drawCroquis(P, i, name, null);
       }
       sec++; P.h(sec + ". Firmas");
       P.sign([(g.tecnico || (i.firmas && i.firmas.tecnico)) ? e(g.tecnico || i.firmas.tecnico) + (g.unidadTec ? " – " + e(g.unidadTec) : "") : X.hl("por completar"), e((i.firmas && i.firmas.director) || "Director") + " – Director, UTEC Apure"]);
-      if (A.predio && A.predio.annexCroquis) A.predio.annexCroquis(P, i, { name: g.predio, title: "Anexo. Croquis del predio y ubicación de los árboles", note: "Árboles: R = riesgo, A = aprovechamiento, S = salvamento. Verde dentro del predio, rojo fuera, naranja cerca del lindero." });
+      if (A.predio && A.predio.annexCroquis) A.predio.annexCroquis(P, i, { name: g.predio, title: "Anexo. Croquis del predio y ubicación de los árboles" });
       (function () {
         var rows = allFotos(i); if (!rows.length) return;
         P.need(9999); P.h("Anexo. Reseña fotográfica");
@@ -3613,6 +3625,7 @@ drawCroquis(P, i, name, null);
       P.save("informe-114_" + slugOf(g.predio) + "_" + (g.fecha || today()) + ".pdf");
     }
     allFotos(i).forEach(function (x) { var d = x.f.img; if (d && ids.indexOf(d) < 0) ids.push(d); }); pend = ids.length;
+    var nF = allFotos(i).length; toast(nF ? "Preparando el PDF con " + nF + (nF === 1 ? " foto…" : " fotos…") : "Preparando el PDF (no hay fotos cargadas)…");
     if (!pend) { build(); return; }
     ids.forEach(function (id) { getImg(id, function (u) { smallImg(u, function (v) { got[id] = v; if (--pend === 0) build(); }); }); });
   }
@@ -4520,6 +4533,7 @@ drawCroquis(P, i, name, null);
       P.save("informe-regional1_" + slugOf(g.predio) + "_" + (g.fecha || today()) + ".pdf");
     }
     allFotos(i).forEach(function (x) { var d = x.f.img; if (d && ids.indexOf(d) < 0) ids.push(d); }); pend = ids.length;
+    var nF = allFotos(i).length; toast(nF ? "Preparando el PDF con " + nF + (nF === 1 ? " foto…" : " fotos…") : "Preparando el PDF (no hay fotos cargadas)…");
     if (!pend) { build(); return; }
     ids.forEach(function (id) { getImg(id, function (u) { smallImg(u, function (v) { got[id] = v; if (--pend === 0) build(); }); }); });
   }
@@ -5583,6 +5597,7 @@ drawCroquis(P, i, name, null);
       P.save("informe-aprovsel_" + slugOf(g.predio) + "_" + (g.fecha || today()) + ".pdf");
     }
     allFotos(i).forEach(function (x) { var d = x.f.img; if (d && ids.indexOf(d) < 0) ids.push(d); }); pend = ids.length;
+    var nF = allFotos(i).length; toast(nF ? "Preparando el PDF con " + nF + (nF === 1 ? " foto…" : " fotos…") : "Preparando el PDF (no hay fotos cargadas)…");
     if (!pend) { build(); return; }
     ids.forEach(function (id) { getImg(id, function (u) { smallImg(u, function (v) { got[id] = v; if (--pend === 0) build(); }); }); });
   }
