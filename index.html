@@ -2244,6 +2244,18 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
 
 
   /* ---------- informe en PDF (formato institucional) ---------- */
+  function smallImg(u, cb) {
+    if (!u) { cb(null); return; }
+    var im = new Image();
+    im.onload = function () {
+      var k = Math.min(1, 900 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+      try { cb(c.toDataURL("image/jpeg", 0.7)); } catch (er) { cb(u); }
+    };
+    im.onerror = function () { cb(u); };
+    im.src = u;
+  }
   function exportPdf() {
     var i = cur(), g = i.g, X = A.pdf;
     if (!X) { toast("El generador de PDF no está disponible."); return; }
@@ -2358,11 +2370,20 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
       var fn = has(g.funcionarios) ? String(g.funcionarios).split(/\n+/).filter(function (x) { return x.trim(); }).slice(0, 4).map(e) : [has(k.func) ? e(k.func) + (has(k.cedula) ? ", C.I. " + e(k.cedula) : "") : X.hl("por completar")];
       P.sign(fn);
       var slug = String(g.lugar || g.causa || "inspeccion").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
+      (function () {
+        var rows = i.f || []; if (!rows.length) return;
+        P.need(9999); P.h("Anexo. Reseña fotográfica");
+        P.p("Registro fotográfico de la inspección: " + rows.length + (rows.length === 1 ? " fotografía." : " fotografías."), { fs: 9, just: false });
+        P.photos(rows.map(function (r, n) {
+          return { img: r.img ? got[r.img] : null, cap: "**Foto " + (n + 1) + ".** " + (String(r.desc || "").trim() ? e(r.desc) : "") + (r.orient ? ". Orientación: " + e(r.orient) : "") + (r.hora ? ". Hora: " + e(r.hora) : "") + (r.gps ? ". Punto GPS: " + e(r.gps) : "") };
+        }));
+      })();
       i.pdfAt = new Date().toISOString(); persist(true);
       P.save("informe-inspeccion-mp_" + slug + "_" + (g.fecha || today()) + ".pdf");
     }
+    (i.f || []).forEach(function (r) { var d = r.img; if (d && ids.indexOf(d) < 0) ids.push(d); }); pend = ids.length;
     if (!pend) { build(); return; }
-    ids.forEach(function (id) { getImg(id, function (u) { got[id] = u; if (--pend === 0) build(); }); });
+    ids.forEach(function (id) { getImg(id, function (u) { smallImg(u, function (v) { got[id] = v; if (--pend === 0) build(); }); }); });
   }
 
   function exportFotos() {
@@ -3475,6 +3496,18 @@ drawCroquis(P, i, name, null);
   }
 
   /* ---------- informe en PDF (formato institucional) ---------- */
+  function smallImg(u, cb) {
+    if (!u) { cb(null); return; }
+    var im = new Image();
+    im.onload = function () {
+      var k = Math.min(1, 900 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+      try { cb(c.toDataURL("image/jpeg", 0.7)); } catch (er) { cb(u); }
+    };
+    im.onerror = function () { cb(u); };
+    im.src = u;
+  }
   function exportPdf() {
     var i = cur(), g = i.g, X = A.pdf;
     if (!X) { toast("El generador de PDF no está disponible."); return; }
@@ -3568,10 +3601,20 @@ drawCroquis(P, i, name, null);
       sec++; P.h(sec + ". Firmas");
       P.sign([(g.tecnico || (i.firmas && i.firmas.tecnico)) ? e(g.tecnico || i.firmas.tecnico) + (g.unidadTec ? " – " + e(g.unidadTec) : "") : X.hl("por completar"), e((i.firmas && i.firmas.director) || "Director") + " – Director, UTEC Apure"]);
       if (A.predio && A.predio.annexCroquis) A.predio.annexCroquis(P, i, { name: g.predio, title: "Anexo. Croquis del predio y ubicación de los árboles", note: "Árboles: R = riesgo, A = aprovechamiento, S = salvamento. Verde dentro del predio, rojo fuera, naranja cerca del lindero." });
+      (function () {
+        var rows = allFotos(i); if (!rows.length) return;
+        P.need(9999); P.h("Anexo. Reseña fotográfica");
+        P.p("Registro fotográfico de la inspección: " + rows.length + (rows.length === 1 ? " fotografía." : " fotografías."), { fs: 9, just: false });
+        P.photos(rows.map(function (x, n) {
+          var f = x.f;
+          return { img: f.img ? got[f.img] : null, cap: "**Foto " + (n + 1) + ".** " + e(x.o) + (String(f.desc || "").trim() ? ". " + e(f.desc) : "") + (f.fecha ? " " + e(fechaFmt(f.fecha)) : "") + (f.hora ? " " + e(f.hora) : "") + (f.gps ? ". Coordenadas: " + e(f.gps) : "") };
+        }));
+      })();
       P.save("informe-114_" + slugOf(g.predio) + "_" + (g.fecha || today()) + ".pdf");
     }
+    allFotos(i).forEach(function (x) { var d = x.f.img; if (d && ids.indexOf(d) < 0) ids.push(d); }); pend = ids.length;
     if (!pend) { build(); return; }
-    ids.forEach(function (id) { getImg(id, function (u) { got[id] = u; if (--pend === 0) build(); }); });
+    ids.forEach(function (id) { getImg(id, function (u) { smallImg(u, function (v) { got[id] = v; if (--pend === 0) build(); }); }); });
   }
 
   function exportFotos() {
@@ -4343,6 +4386,18 @@ drawCroquis(P, i, name, null);
   }
 
   /* ---------- informe en PDF (formato institucional) ---------- */
+  function smallImg(u, cb) {
+    if (!u) { cb(null); return; }
+    var im = new Image();
+    im.onload = function () {
+      var k = Math.min(1, 900 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+      try { cb(c.toDataURL("image/jpeg", 0.7)); } catch (er) { cb(u); }
+    };
+    im.onerror = function () { cb(u); };
+    im.src = u;
+  }
   function exportPdf() {
     var i = cur(), g = i.g, X = A.pdf;
     if (!X) { toast("El generador de PDF no está disponible."); return; }
@@ -4453,10 +4508,20 @@ drawCroquis(P, i, name, null);
       sec++; P.h(sec + ". Firmas");
       P.sign([(g.tecnico || (i.firmas && i.firmas.tecnico)) ? e(g.tecnico || i.firmas.tecnico) + (g.unidadTec ? " – " + e(g.unidadTec) : "") : X.hl("por completar"), e((i.firmas && i.firmas.director) || "Director") + " – Director, UTEC Apure"]);
       if (A.predio && A.predio.annexCroquis) A.predio.annexCroquis(P, i, { name: g.predio, title: "Anexo. Croquis del predio, áreas", extra: pdfExtra(i) });
+      (function () {
+        var rows = allFotos(i); if (!rows.length) return;
+        P.need(9999); P.h("Anexo. Reseña fotográfica");
+        P.p("Registro fotográfico de la inspección: " + rows.length + (rows.length === 1 ? " fotografía." : " fotografías."), { fs: 9, just: false });
+        P.photos(rows.map(function (x, n) {
+          var f = x.f;
+          return { img: f.img ? got[f.img] : null, cap: "**Foto " + (n + 1) + ".** " + e(x.o) + (String(f.desc || "").trim() ? ". " + e(f.desc) : "") + (f.fecha ? " " + e(fechaFmt(f.fecha)) : "") + (f.hora ? " " + e(f.hora) : "") + (f.gps ? ". Coordenadas: " + e(f.gps) : "") };
+        }));
+      })();
       P.save("informe-regional1_" + slugOf(g.predio) + "_" + (g.fecha || today()) + ".pdf");
     }
+    allFotos(i).forEach(function (x) { var d = x.f.img; if (d && ids.indexOf(d) < 0) ids.push(d); }); pend = ids.length;
     if (!pend) { build(); return; }
-    ids.forEach(function (id) { getImg(id, function (u) { got[id] = u; if (--pend === 0) build(); }); });
+    ids.forEach(function (id) { getImg(id, function (u) { smallImg(u, function (v) { got[id] = v; if (--pend === 0) build(); }); }); });
   }
 
   function exportFotos() {
@@ -5367,6 +5432,18 @@ drawCroquis(P, i, name, null);
   }
 
   /* ---------- informe en PDF (formato institucional) ---------- */
+  function smallImg(u, cb) {
+    if (!u) { cb(null); return; }
+    var im = new Image();
+    im.onload = function () {
+      var k = Math.min(1, 900 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+      try { cb(c.toDataURL("image/jpeg", 0.7)); } catch (er) { cb(u); }
+    };
+    im.onerror = function () { cb(u); };
+    im.src = u;
+  }
   function exportPdf() {
     var i = cur(), g = i.g, X = A.pdf;
     if (!X) { toast("El generador de PDF no está disponible."); return; }
@@ -5494,10 +5571,20 @@ drawCroquis(P, i, name, null);
       sec++; P.h(sec + ". Firmas");
       P.sign([(g.tecnico || (i.firmas && i.firmas.tecnico)) ? e(g.tecnico || i.firmas.tecnico) + (g.unidadTec ? " – " + e(g.unidadTec) : "") : X.hl("por completar"), e((i.firmas && i.firmas.director) || "Director") + " – Director, UTEC Apure"]);
       if (A.predio && A.predio.annexCroquis) A.predio.annexCroquis(P, i, { name: g.predio, title: "Anexo. Croquis del predio, áreas y puntos de los árboles", extra: pdfExtra(i) });
+      (function () {
+        var rows = allFotos(i); if (!rows.length) return;
+        P.need(9999); P.h("Anexo. Reseña fotográfica");
+        P.p("Registro fotográfico de la inspección: " + rows.length + (rows.length === 1 ? " fotografía." : " fotografías."), { fs: 9, just: false });
+        P.photos(rows.map(function (x, n) {
+          var f = x.f;
+          return { img: f.img ? got[f.img] : null, cap: "**Foto " + (n + 1) + ".** " + e(x.o) + (String(f.desc || "").trim() ? ". " + e(f.desc) : "") + (f.fecha ? " " + e(fechaFmt(f.fecha)) : "") + (f.hora ? " " + e(f.hora) : "") + (f.gps ? ". Coordenadas: " + e(f.gps) : "") };
+        }));
+      })();
       P.save("informe-aprovsel_" + slugOf(g.predio) + "_" + (g.fecha || today()) + ".pdf");
     }
+    allFotos(i).forEach(function (x) { var d = x.f.img; if (d && ids.indexOf(d) < 0) ids.push(d); }); pend = ids.length;
     if (!pend) { build(); return; }
-    ids.forEach(function (id) { getImg(id, function (u) { got[id] = u; if (--pend === 0) build(); }); });
+    ids.forEach(function (id) { getImg(id, function (u) { smallImg(u, function (v) { got[id] = v; if (--pend === 0) build(); }); }); });
   }
 
   function exportFotos() {
